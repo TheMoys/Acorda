@@ -1,102 +1,344 @@
 <script>
-    // Svelte recibirá este arreglo desde App.svelte (ej: ["A3", "C4", "E4"])
-    export let activeNotes = []; 
+  import { CHROMATIC_SHARP, formatNoteDisplay } from './harmony.js';
+  import { studio } from './songStore.svelte.js';
+  import Icons from './Icons.svelte';
 
-    // Generamos matemáticamente 2 octavas de teclas (De C3 a B4)
-    const noteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-    const octaves = [3, 4];
-    
-    let keys = [];
-    octaves.forEach(octave => {
-        noteNames.forEach(note => {
-            keys.push({
-                id: `${note}${octave}`,
-                isBlack: note.includes('#')
-            });
+  const OCTAVES = [3, 4, 5];
+
+  const QWERTY_BY_NOTE_IN_OCTAVE = {
+    'C': 'A',
+    'C#': 'W',
+    'D': 'S',
+    'D#': 'E',
+    'E': 'D',
+    'F': 'F',
+    'F#': 'T',
+    'G': 'G',
+    'G#': 'Y',
+    'A': 'H',
+    'A#': 'U',
+    'B': 'J'
+  };
+
+  let keys = $derived.by(() => {
+    const list = [];
+    for (const octave of OCTAVES) {
+      CHROMATIC_SHARP.forEach((note, pc) => {
+        list.push({
+          id: `${note}${octave}`,
+          note,
+          display: formatNoteDisplay(note),
+          octave,
+          pc,
+          isBlack: note.includes('#'),
+          qwerty:
+            octave === studio.qwertyOctave
+              ? QWERTY_BY_NOTE_IN_OCTAVE[note]
+              : octave === studio.qwertyOctave + 1 && note === 'C'
+                ? 'K'
+                : null
         });
-    });
+      });
+    }
+    return list;
+  });
+
+  let isPointerDown = $state(false);
+
+  function handlePointerDown(noteId) {
+    isPointerDown = true;
+    studio.triggerUserNote(noteId);
+  }
+
+  function handlePointerEnter(noteId) {
+    if (isPointerDown) {
+      studio.triggerUserNote(noteId);
+    }
+  }
+
+  function handlePointerUp(noteId) {
+    isPointerDown = false;
+    studio.releaseUserNote(noteId);
+  }
 </script>
 
-<div class="piano-wrapper">
-    <div class="piano-keyboard">
-        {#each keys as key}
-            <div 
-                class="key {key.isBlack ? 'black' : 'white'} {activeNotes.includes(key.id) ? 'active' : ''}"
-                data-note={key.id}
-            >
-                {#if !key.isBlack && activeNotes.includes(key.id)}
-                    <span class="note-label">{key.id}</span>
-                {/if}
-            </div>
-        {/each}
+<svelte:window
+  onpointerup={() => {
+    isPointerDown = false;
+    studio.userPlayedNotes = [];
+  }}
+/>
+
+<section class="piano-dock" aria-label="Piano interactivo y guía de melodía">
+  <div class="piano-header">
+    <div class="piano-title-group">
+      <h4 class="dock-title">VOICING &amp; MELODÍA</h4>
+      <span class="active-notes-readout mono">
+        {#if studio.activeNotes.length > 0}
+          {studio.activeNotes.map(formatNoteDisplay).join(' · ')}
+        {:else}
+          Toca las teclas o usa A–K para probar melodías
+        {/if}
+      </span>
     </div>
-</div>
+
+    <div class="piano-toggles">
+      <button
+        type="button"
+        class="toggle-chip"
+        class:active={studio.showScaleGuide}
+        onclick={() => (studio.showScaleGuide = !studio.showScaleGuide)}
+        aria-pressed={studio.showScaleGuide}
+      >
+        <span class="scale-dot-sample" aria-hidden="true"></span>
+        Guía de escala ({formatNoteDisplay(studio.rootNote)})
+      </button>
+
+      <button
+        type="button"
+        class="toggle-chip"
+        class:active={studio.showKeyHints}
+        onclick={() => (studio.showKeyHints = !studio.showKeyHints)}
+        aria-pressed={studio.showKeyHints}
+      >
+        <Icons name="keyboard" size={14} />
+        Atajos A–K
+      </button>
+    </div>
+  </div>
+
+  <div class="piano-scroll">
+    <div class="piano-keyboard" role="group" aria-label="Teclado de 3 octavas">
+      {#each keys as key (key.id)}
+        {@const isChordActive = studio.activeNotes.includes(key.id)}
+        {@const isUserActive = studio.userPlayedNotes.includes(key.id)}
+        {@const isInScale = studio.showScaleGuide && studio.scalePitchClasses.includes(key.pc)}
+
+        <button
+          type="button"
+          class="key"
+          class:black={key.isBlack}
+          class:white={!key.isBlack}
+          class:chord-active={isChordActive}
+          class:user-active={isUserActive}
+          class:in-scale={isInScale}
+          aria-label={`Nota ${key.display}${key.octave}`}
+          onpointerdown={() => handlePointerDown(key.id)}
+          onpointerenter={() => handlePointerEnter(key.id)}
+          onpointerup={() => handlePointerUp(key.id)}
+          onpointerleave={() => studio.releaseUserNote(key.id)}
+        >
+          {#if isInScale && !isChordActive && !isUserActive}
+            <span class="scale-dot" aria-hidden="true"></span>
+          {/if}
+
+          {#if isChordActive || isUserActive}
+            <span class="note-tag mono">{key.display}{key.octave}</span>
+          {:else if studio.showKeyHints && key.qwerty}
+            <span class="qwerty-tag mono">{key.qwerty}</span>
+          {:else if !key.isBlack && key.note === 'C'}
+            <span class="c-marker mono">C{key.octave}</span>
+          {/if}
+        </button>
+      {/each}
+    </div>
+  </div>
+</section>
 
 <style>
-    .piano-wrapper {
-        display: flex;
-        justify-content: center;
-        width: 100%;
-        overflow-x: auto; /* Por si en móviles no cabe */
-        padding: 10px 0;
-    }
+  .piano-dock {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    padding: 1rem 1.25rem 1.15rem;
+    box-shadow: var(--shadow-card);
+  }
 
-    .piano-keyboard {
-        display: flex;
-        position: relative;
-        height: 140px;
-        background: #292524;
-        padding: 4px;
-        border-radius: 6px;
-        box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
-    }
+  .piano-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+  }
 
-    /* Teclas genéricas */
-    .key {
-        border-radius: 0 0 4px 4px;
-        cursor: default;
-        position: relative;
-        display: flex;
-        justify-content: center;
-        align-items: flex-end;
-        padding-bottom: 8px;
-        transition: background-color 0.1s ease;
-    }
+  .piano-title-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
 
-    /* Teclas Blancas */
-    .key.white {
-        width: 38px;
-        height: 100%;
-        background-color: #fdfbf7;
-        border: 1px solid #d6d3d1;
-        z-index: 1;
-    }
+  .dock-title {
+    margin: 0;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+  }
 
-    /* Teclas Negras (Magia de márgenes negativos) */
-    .key.black {
-        width: 22px;
-        height: 65%;
-        background-color: #292524;
-        z-index: 2;
-        margin-left: -11px;
-        margin-right: -11px;
-        border: 1px solid #1c1917;
-        box-shadow: inset 0 -3px 4px rgba(255,255,255,0.2);
-    }
+  .active-notes-readout {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-subtle);
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+  }
 
-    /* ESTADO ACTIVO (Las notas que suenan) */
-    .key.white.active {
-        background-color: #fde047; /* Amarillo cálido vintage */
-        box-shadow: inset 0 0 10px rgba(234, 179, 8, 0.4);
-    }
+  .piano-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
 
-    .key.black.active {
-        background-color: #ca8a04;
-    }
+  .toggle-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 32px;
+    padding: 0 0.65rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-size: 0.76rem;
+    font-weight: 600;
+    transition: all var(--transition-fast);
+  }
 
-    .note-label {
-        font-size: 0.7rem;
-        font-weight: bold;
-        color: #713f12;
-    }
+  .toggle-chip:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+
+  .toggle-chip.active {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--text-primary);
+  }
+
+  .scale-dot-sample {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .piano-scroll {
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .piano-keyboard {
+    display: flex;
+    position: relative;
+    height: 144px;
+    min-width: 780px;
+    width: 100%;
+    background: var(--bg-recessed);
+    padding: 6px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-subtle);
+    user-select: none;
+    touch-action: none;
+  }
+
+  .key {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0 0 8px;
+    border-radius: 0 0 6px 6px;
+    transition: background-color 80ms ease, transform 60ms ease;
+  }
+
+  .key.white {
+    flex: 1;
+    height: 100%;
+    background: linear-gradient(180deg, #e7e7ec 0%, #f8f8fa 100%);
+    border: 1px solid #23232a;
+    z-index: 1;
+  }
+
+  .key.white:hover {
+    background: #ffffff;
+  }
+
+  .key.black {
+    width: 24px;
+    height: 62%;
+    margin-left: -12px;
+    margin-right: -12px;
+    z-index: 2;
+    background: linear-gradient(180deg, #24242c 0%, #121216 100%);
+    border: 1px solid #09090b;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.55), inset 0 -2px 3px rgba(255, 255, 255, 0.08);
+  }
+
+  .key.black:hover {
+    background: linear-gradient(180deg, #2f2f39 0%, #18181f 100%);
+  }
+
+  .key.white.chord-active {
+    background: var(--accent);
+    box-shadow: inset 0 -6px 14px rgba(0, 0, 0, 0.2);
+  }
+
+  .key.black.chord-active {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .key.white.user-active {
+    background: #e0f2fe;
+    transform: translateY(2px);
+  }
+
+  .key.black.user-active {
+    background: #38bdf8;
+    transform: translateY(2px);
+  }
+
+  .scale-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.55;
+    margin-bottom: 4px;
+  }
+
+  .note-tag {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--accent-ink);
+    background: rgba(255, 255, 255, 0.32);
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
+
+  .key.user-active .note-tag {
+    color: #0e0e11;
+  }
+
+  .qwerty-tag {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #52525b;
+  }
+
+  .key.black .qwerty-tag {
+    color: #a1a1aa;
+  }
+
+  .c-marker {
+    font-size: 0.64rem;
+    font-weight: 600;
+    color: #71717a;
+  }
 </style>

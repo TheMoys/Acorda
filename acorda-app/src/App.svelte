@@ -1,193 +1,303 @@
 <script>
-    import "./app.css";
-    import {
-        emotionPacks,
-        getDynamicOptions,
-        CHROMATIC_SCALE,
-    } from "./lib/harmony.js";
-    import {
-        initAudio,
-        playChord,
-        playProgression,
-        setTempo,
-    } from "./lib/audioEngine.js";
+  import './app.css';
+  import { onMount } from 'svelte';
+  import { studio } from './lib/songStore.svelte.js';
+  import {
+    serializeSongSnapshot,
+    encodeSongToHash,
+    decodeSongFromHash,
+    saveAutosave,
+    loadAutosave
+  } from './lib/persistence.js';
+  import TransportBar from './lib/TransportBar.svelte';
+  import FeelingStudio from './lib/FeelingStudio.svelte';
+  import SectionTabs from './lib/SectionTabs.svelte';
+  import ProgressionCanvas from './lib/ProgressionCanvas.svelte';
+  import SlotInspector from './lib/SlotInspector.svelte';
+  import SmartPalette from './lib/SmartPalette.svelte';
+  import LyricsPad from './lib/LyricsPad.svelte';
+  import BandMixer from './lib/BandMixer.svelte';
+  import MelodyEditor from './lib/MelodyEditor.svelte';
+  import Piano from './lib/Piano.svelte';
+  import LibraryModal from './lib/LibraryModal.svelte';
 
-    // Importamos nuestros nuevos componentes visuales
-    import ProgressionCanvas from "./lib/ProgressionCanvas.svelte";
-    import SmartPalette from "./lib/SmartPalette.svelte";
-    import Piano from "./lib/Piano.svelte";
+  const QWERTY_OFFSETS = {
+    a: ['C', 0],
+    w: ['C#', 0],
+    s: ['D', 0],
+    e: ['D#', 0],
+    d: ['E', 0],
+    f: ['F', 0],
+    t: ['F#', 0],
+    g: ['G', 0],
+    y: ['G#', 0],
+    h: ['A', 0],
+    u: ['A#', 0],
+    j: ['B', 0],
+    k: ['C', 1]
+  };
 
-    // ESTADO DE LA APLICACIÓN
-    let currentProgression = [];
-    const MAX_CHORDS = 4;
-    let hasStarted = false;
-    let isLoading = false;
-    let activeNotes = [];
-    let chordComplexity = "triad";
+  let libraryOpen = $state(false);
+  let hydrated = $state(false);
 
-    let selectedVibeId = "melancholy";
-    let selectedRoot = "C";
-    let globalBpm = 110;
-    let playbackStyle = "arpeggio";
+  let activePackStyle = $derived(
+    `--accent:${studio.activePack.accent};--accent-soft:${studio.activePack.accentSoft};--accent-border:${studio.activePack.accentBorder};--accent-ink:${studio.activePack.accentInk};`
+  );
 
-    $: setTempo(globalBpm);
-    $: isComplete = currentProgression.length === MAX_CHORDS;
-    $: currentOptions =
-        hasStarted && !isComplete
-            ? getDynamicOptions(
-                  selectedVibeId,
-                  currentProgression.length,
-                  selectedRoot,
-                  chordComplexity,
-              )
-            : [];
+  onMount(() => {
+    const fromHash = decodeSongFromHash(window.location.hash);
+    if (fromHash) {
+      studio.loadState(fromHash);
+      studio.showToast('Canción cargada desde enlace compartido');
+    } else {
+      const saved = loadAutosave();
+      if (saved) {
+        studio.loadState(saved);
+      }
+    }
+    hydrated = true;
+  });
 
-    // LÓGICA MUSICAL
-    async function handleStart() {
-        isLoading = true;
-        await initAudio();
-        isLoading = false;
-        hasStarted = true;
-        const opcionesIniciales = getDynamicOptions(
-            selectedVibeId,
-            0,
-            selectedRoot,
-        );
-        handleAddChord({ detail: opcionesIniciales[0] }); // Simulamos el evento
+  $effect(() => {
+    if (!hydrated) return;
+    const snapshot = serializeSongSnapshot(studio);
+    saveAutosave(snapshot);
+  });
+
+  async function handleShare() {
+    const snapshot = serializeSongSnapshot(studio);
+    const hash = encodeSongToHash(snapshot);
+    const fullUrl = `${window.location.origin}${window.location.pathname}${hash}`;
+    window.history.replaceState(null, '', hash);
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      studio.showToast('Enlace de la canción copiado al portapapeles');
+    } catch {
+      studio.showToast('Enlace actualizado en la barra de dirección');
+    }
+  }
+
+  function isEditableTarget(target) {
+    if (!(target instanceof HTMLElement)) return false;
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
+  function resolveQwertyNote(key) {
+    const entry = QWERTY_OFFSETS[key.toLowerCase()];
+    if (!entry) return null;
+    const [noteName, octAdd] = entry;
+    const oct = Math.min(5, Math.max(3, studio.qwertyOctave + octAdd));
+    return `${noteName}${oct}`;
+  }
+
+  function handleKeydown(event) {
+    if (isEditableTarget(event.target)) return;
+
+    if (event.key === 'Escape' && libraryOpen) {
+      libraryOpen = false;
+      return;
     }
 
-    function handleAddChord(event) {
-        const option = event.detail; // Svelte pasa los datos en event.detail
-        if (isComplete) return;
-        currentProgression = [...currentProgression, option];
-        activeNotes = option.notes;
-        playChord(option.notes);
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      studio.undo();
+      return;
     }
 
-    function handleUndo() {
-        if (currentProgression.length === 0) return;
-        currentProgression = currentProgression.slice(0, -1);
-        if (currentProgression.length > 0) {
-            const lastChord = currentProgression[currentProgression.length - 1];
-            activeNotes = lastChord.notes;
-            playChord(lastChord.notes);
-        } else {
-            activeNotes = [];
-        }
+    if (event.code === 'Space') {
+      event.preventDefault();
+      studio.togglePlay();
+      return;
     }
 
-    async function handlePlayFull() {
-        await playProgression(
-            currentProgression,
-            (notasDelAcordeActual) => {
-                activeNotes = notasDelAcordeActual;
-            },
-            playbackStyle,
-        );
+    if (['1', '2', '3', '4'].includes(event.key) && !event.metaKey && !event.ctrlKey) {
+      const idx = Number(event.key) - 1;
+      const opt = studio.contextualOptions.main[idx];
+      if (opt) {
+        event.preventDefault();
+        studio.applyChordOption(opt);
+      }
+      return;
     }
 
-    function handleReset() {
-        currentProgression = [];
-        activeNotes = [];
-        hasStarted = false;
+    if (event.key.toLowerCase() === 'z' && !event.metaKey && !event.ctrlKey) {
+      studio.qwertyOctave = Math.max(3, studio.qwertyOctave - 1);
+      studio.showToast(`Teclado en octava C${studio.qwertyOctave}`);
+      return;
     }
 
-    function handleRewind(event) {
-        const targetIndex = event.detail;
-
-        currentProgression = currentProgression.slice(0, targetIndex + 1);
-
-        const currentChord = currentProgression[currentProgression.length - 1];
-        activeNotes = currentChord.notes;
-        playChord(currentChord.notes);
+    if (event.key.toLowerCase() === 'x' && !event.metaKey && !event.ctrlKey) {
+      studio.qwertyOctave = Math.min(5, studio.qwertyOctave + 1);
+      studio.showToast(`Teclado en octava C${studio.qwertyOctave}`);
+      return;
     }
+
+    const mappedNote = resolveQwertyNote(event.key);
+    if (mappedNote && !event.repeat && !event.metaKey && !event.ctrlKey) {
+      studio.triggerUserNote(mappedNote);
+    }
+  }
+
+  function handleKeyup(event) {
+    const mappedNote = resolveQwertyNote(event.key);
+    if (mappedNote) {
+      studio.releaseUserNote(mappedNote);
+    }
+  }
 </script>
 
-<main class="studio-layout">
-    <div class="left-panel">
-        <header>
-            <h2>Acorda</h2>
-            <p>Construye tu secuencia armónica</p>
-        </header>
+<svelte:window onkeydown={handleKeydown} onkeyup={handleKeyup} />
 
-        <ProgressionCanvas
-            progression={currentProgression}
-            maxChords={MAX_CHORDS}
-            {isComplete}
-            on:play={handlePlayFull}
-            on:reset={handleReset}
-            on:rewind={handleRewind}
-        />
+<div class="studio-root" style={activePackStyle}>
+  <TransportBar onOpenLibrary={() => (libraryOpen = true)} onShare={handleShare} />
 
-        {#if hasStarted}
-            <div class="piano-section">
-                <h4 class="section-title">VOICING</h4>
-                <Piano {activeNotes} />
-            </div>
-        {/if}
+  <main class="workspace">
+    <FeelingStudio />
+    <SectionTabs />
+
+    <div class="studio-tabs" role="tablist" aria-label="Vistas del estudio">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={studio.activeTab === 'chords'}
+        class:active={studio.activeTab === 'chords'}
+        onclick={() => (studio.activeTab = 'chords')}
+      >
+        Acordes y Estructura
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={studio.activeTab === 'band'}
+        class:active={studio.activeTab === 'band'}
+        onclick={() => (studio.activeTab = 'band')}
+      >
+        Banda y Mezcla (6 pistas)
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={studio.activeTab === 'melody'}
+        class:active={studio.activeTab === 'melody'}
+        onclick={() => (studio.activeTab = 'melody')}
+      >
+        Melodía editable ({studio.activeSection.melody?.length || 0})
+      </button>
     </div>
 
-    <div class="right-panel">
-        <SmartPalette
-            {hasStarted}
-            {isLoading}
-            {isComplete}
-            {emotionPacks}
-            chromaticScale={CHROMATIC_SCALE}
-            {currentOptions}
-            progressionLength={currentProgression.length}
-            bind:selectedVibeId
-            bind:selectedRoot
-            bind:chordComplexity
-            bind:globalBpm
-            bind:playbackStyle
-            on:start={handleStart}
-            on:selectChord={handleAddChord}
-            on:undo={handleUndo}
-        />
+    {#if studio.activeTab === 'chords'}
+      <div class="top-grid">
+        <div class="canvas-column">
+          <ProgressionCanvas />
+          <SlotInspector />
+          <LyricsPad />
+        </div>
+        <div class="palette-column">
+          <SmartPalette />
+        </div>
+      </div>
+    {:else if studio.activeTab === 'band'}
+      <BandMixer />
+    {:else}
+      <MelodyEditor />
+    {/if}
+
+    <Piano />
+  </main>
+
+  <LibraryModal open={libraryOpen} onClose={() => (libraryOpen = false)} />
+
+  {#if studio.toastMessage}
+    <div class="toast" role="status" aria-live="polite">
+      {studio.toastMessage}
     </div>
-</main>
+  {/if}
+</div>
 
 <style>
-    /* El CSS que define la estructura dividida estilo Studio */
-    .studio-layout {
-        display: grid;
-        grid-template-columns: 1.2fr 1fr; /* Izquierda más grande que la derecha */
-        gap: 3rem;
-        max-width: 1100px;
-        margin: 3rem auto;
-        padding: 0 2rem;
-        align-items: start; /* Para que los paneles no se estiren innecesariamente */
-    }
+  .studio-root {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(900px 420px at 15% -10%, var(--accent-soft), transparent 65%),
+      var(--bg-canvas);
+  }
 
-    /* Panel Izquierdo */
-    .left-panel header h2 {
-        font-size: 2.5rem;
-        font-weight: 800;
-        margin: 0 0 0.5rem 0;
-        letter-spacing: -1px;
-    }
-    .left-panel header p {
-        color: var(--text-muted);
-        font-size: 1.1rem;
-    }
+  .workspace {
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 1.15rem 1.25rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
 
-    .piano-section {
-        margin-top: 3rem;
-    }
-    .section-title {
-        font-size: 0.9rem;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-        color: var(--text-muted);
-        margin-bottom: 1rem;
-    }
+  .top-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 1.1rem;
+    align-items: start;
+  }
 
-    /* Responsividad: En pantallas pequeñas, se apilan verticalmente */
-    @media (max-width: 850px) {
-        .studio-layout {
-            grid-template-columns: 1fr;
-            gap: 2rem;
-        }
+  .canvas-column {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .studio-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 4px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    align-self: flex-start;
+  }
+
+  .studio-tabs button {
+    min-height: 38px;
+    padding: 0 1rem;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.84rem;
+    font-weight: 700;
+    transition: all var(--transition-fast);
+  }
+
+  .studio-tabs button:hover {
+    color: var(--text-primary);
+  }
+
+  .studio-tabs button.active {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .toast {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 80;
+    background: var(--bg-elevated);
+    border: 1px solid var(--accent-border);
+    color: var(--text-primary);
+    padding: 0.65rem 1rem;
+    border-radius: var(--radius-md);
+    font-size: 0.85rem;
+    font-weight: 600;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  @media (max-width: 980px) {
+    .top-grid {
+      grid-template-columns: 1fr;
     }
+  }
 </style>

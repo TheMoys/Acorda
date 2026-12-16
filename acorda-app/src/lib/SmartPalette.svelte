@@ -1,364 +1,357 @@
 <script>
-    import { createEventDispatcher } from "svelte";
-    const dispatch = createEventDispatcher();
+  import { COMPLEXITY_OPTIONS } from './harmony.js';
+  import { studio } from './songStore.svelte.js';
+  import Icons from './Icons.svelte';
 
-    export let hasStarted = false;
-    export let isLoading = false;
-    export let isComplete = false;
-    export let emotionPacks = {};
-    export let chromaticScale = [];
-    export let currentOptions = [];
-    export let progressionLength = 0;
-    export let chordComplexity = "triad";
-    export let globalBpm = 110;
-    export let playbackStyle = 'arpeggio';
-
-    // Usamos variables vinculadas (bind) para que el padre se entere si cambian
-    export let selectedVibeId;
-    export let selectedRoot;
-
-    $: activePack = emotionPacks[selectedVibeId];
+  let isReplacing = $derived(studio.selectedSlotIndex !== null);
 </script>
 
-<div class="palette-container">
-    <div class="palette-header">
-        <h3>Smart Palette</h3>
-        <p>Sugerencias armónicas basadas en tu emoción</p>
+<aside class="palette-panel" aria-label="Paleta armónica inteligente">
+  <div class="palette-top">
+    <div>
+      <h3 class="palette-title">Personalizar acordes</h3>
+      <p class="palette-sub">
+        {#if isReplacing}
+          Cambiando <strong>compás {(studio.selectedSlotIndex ?? 0) + 1}</strong>
+        {:else if studio.activeSection.chords.length >= studio.activeSection.maxSlots}
+          Sección completa · haz clic en cualquier acorde para ajustarlo
+        {:else}
+          Opciones para el <strong>compás {studio.activeSection.chords.length + 1}</strong>
+        {/if}
+      </p>
     </div>
 
-    {#if !hasStarted}
-        <div class="selectors">
-            <div class="field">
-                <label for="vibe">Emoción</label>
-                <select
-                    id="vibe"
-                    bind:value={selectedVibeId}
-                    disabled={isLoading}
-                >
-                    {#each Object.entries(emotionPacks) as [id, pack]}
-                        <option value={id}>{pack.name}</option>
-                    {/each}
-                </select>
-            </div>
-            <div class="field">
-                <label for="root">Tono</label>
-                <select
-                    id="root"
-                    bind:value={selectedRoot}
-                    disabled={isLoading}
-                >
-                    {#each chromaticScale as note}
-                        <option value={note}>{note}</option>
-                    {/each}
-                </select>
-            </div>
-        </div>
+    {#if isReplacing}
+      <button type="button" class="btn-cancel-edit" onclick={() => studio.clearSelection()}>
+        Listo
+      </button>
+    {/if}
+  </div>
 
+  <div class="complexity-block">
+    <span class="block-label">Sensación del acorde</span>
+    <div class="segmented" role="group" aria-label="Sensación del acorde">
+      {#each COMPLEXITY_OPTIONS as opt}
         <button
-            class="btn-start"
-            on:click={() => dispatch("start")}
-            disabled={isLoading}
+          type="button"
+          class:active={studio.complexity === opt.id}
+          onclick={() => (studio.complexity = opt.id)}
+          title={opt.hint}
         >
-            {isLoading
-                ? "Cargando audio..."
-                : `Iniciar en ${selectedRoot} ${activePack.name}`}
+          {studio.showTheory ? opt.label : opt.humanLabel}
         </button>
-    {/if}
+      {/each}
+    </div>
+  </div>
 
-    {#if hasStarted && !isComplete}
-        <div class="options-header">
-            <h4>Siguientes pasos</h4>
-            {#if progressionLength > 0}
-                <button class="btn-undo" on:click={() => dispatch("undo")}
-                    >⟲ Deshacer</button
-                >
-            {/if}
-        </div>
+  <div class="suggestions-block">
+    <div class="block-header">
+      <span class="block-label">Siguientes pasos</span>
+      <span class="kbd-hint mono">Teclas 1–4</span>
+    </div>
 
-        <div class="options-grid">
-            {#each currentOptions as option}
-                <button
-                    class="chord-btn"
-                    on:click={() => dispatch("selectChord", option)}
-                >
-                    <span class="btn-intent">{option.label}</span>
-
-                    <span class="btn-title">{option.chordName}</span>
-                    <span class="btn-subtitle"
-                        >{option.functionName} ({option.numeral})</span
-                    >
-                </button>
-            {/each}
-        </div>
-        <div class="texture-section">
-            <h4>Color / Textura</h4>
-            <div class="segmented-control">
-                <button
-                    class="seg-btn {chordComplexity === 'triad'
-                        ? 'active'
-                        : ''}"
-                    on:click={() => (chordComplexity = "triad")}
-                    >Tríada
-                </button>
-                <button
-                    class="seg-btn {chordComplexity === 'seventh'
-                        ? 'active'
-                        : ''}"
-                    on:click={() => (chordComplexity = "seventh")}
-                    >7ma (Jazz)
-                </button>
-                <button
-                    class="seg-btn {chordComplexity === 'sus2' ? 'active' : ''}"
-                    on:click={() => (chordComplexity = "sus2")}
-                    >Sus2 (Abierto)
-                </button>
+    <div class="options-grid">
+      {#each studio.contextualOptions.main as option, idx}
+        <div class="option-card" data-role={option.role}>
+          <button
+            type="button"
+            class="option-main"
+            onclick={() => studio.applyChordOption(option)}
+          >
+            <div class="option-top">
+              <span class="option-intent">{option.label}</span>
+              <span class="option-key mono">{idx + 1}</span>
             </div>
-        </div>
-    {/if}
-    {#if isComplete}
-        <div class="mastering-section">
-            <div class="options-header">
-                <h4>Ajustes Finales</h4>
-                <button class="btn-undo" on:click={() => dispatch("undo")}
-                    >⟲ Deshacer último</button
-                >
+            <div class="option-chord">{option.chordName}</div>
+            <div class="option-fn">
+              {#if studio.showTheory}
+                {option.functionName} · <span class="mono">{option.numeral}</span>
+              {:else}
+                {option.humanFunction || option.functionName}
+              {/if}
             </div>
+          </button>
 
-            <div class="mastering-controls">
-                <div class="field">
-                    <label for="tempo-slider">Tempo (BPM)</label>
-                    <input
-                        id="tempo-slider"
-                        type="range"
-                        min="60"
-                        max="180"
-                        bind:value={globalBpm}
-                        class="slider"
-                    />
-                    <span class="val">{globalBpm} BPM</span>
-                </div>
-
-                <div class="field">
-                 <label for="playback-style">Estilo de reproducción</label>
-                 <select id="playback-style" bind:value={playbackStyle}>
-                     <option value="arpeggio">Arpegio Suave</option>
-                     <option value="block">Acordes en Bloque</option>
-                 </select>
-             </div>
-            </div>
-
-            <button class="btn-start" style="margin-top: 1.5rem;">
-                ↓ Exportar MIDI (Próximamente)
-            </button>
+          <button
+            type="button"
+            class="option-preview"
+            onclick={() => studio.previewOption(option)}
+            aria-label={`Escuchar ${option.chordName}`}
+            title="Escuchar sin añadir"
+          >
+            <Icons name="play" size={12} />
+          </button>
         </div>
-    {/if}
-</div>
+      {/each}
+    </div>
+  </div>
+
+  <div class="twists-block">
+    <div class="block-header">
+      <span class="block-label twist-label">
+        <Icons name="sparkles" size={13} />
+        Giros sorpresa
+      </span>
+      <span class="twist-sub">
+        {studio.showTheory ? 'Intercambio modal' : 'Sorpresa creativa'}
+      </span>
+    </div>
+
+    <div class="twists-grid">
+      {#each studio.contextualOptions.twists as twist}
+        <div class="option-card twist" data-role="twist">
+          <button
+            type="button"
+            class="option-main"
+            onclick={() => studio.applyChordOption(twist)}
+          >
+            <div class="option-top">
+              <span class="option-intent twist">{twist.label}</span>
+            </div>
+            <div class="option-chord">{twist.chordName}</div>
+            <div class="option-fn">
+              {#if studio.showTheory}
+                {twist.functionName} · <span class="mono">{twist.numeral}</span>
+              {:else}
+                {twist.humanFunction || twist.functionName}
+              {/if}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="option-preview"
+            onclick={() => studio.previewOption(twist)}
+            aria-label={`Escuchar ${twist.chordName}`}
+            title="Escuchar sin añadir"
+          >
+            <Icons name="play" size={12} />
+          </button>
+        </div>
+      {/each}
+    </div>
+  </div>
+</aside>
 
 <style>
-    .palette-container {
-        background-color: var(--bg-secondary);
-        border: 1px solid var(--border-light);
-        border-radius: 16px;
-        padding: 2rem;
-        height: 100%;
-    }
+  .palette-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    padding: 1.25rem;
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+  }
 
-    .palette-header h3 {
-        margin: 0 0 0.5rem 0;
-        font-size: 1.4rem;
-        color: var(--text-dark);
-    }
-    .palette-header p {
-        margin: 0 0 2rem 0;
-        font-size: 0.9rem;
-        color: var(--text-muted);
-    }
+  .palette-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
 
-    .selectors {
-        display: flex;
-        gap: 1rem;
-        margin-bottom: 1.5rem;
-    }
-    .field {
-        display: flex;
-        flex-direction: column;
-        flex: 1;
-        gap: 0.5rem;
-    }
-    .field label {
-        font-size: 0.8rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        color: var(--text-muted);
-    }
+  .palette-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
 
-    select {
-        padding: 0.8rem;
-        border-radius: 8px;
-        border: 1px solid var(--border-focus);
-        background: var(--bg-main);
-        font-family: inherit;
-        cursor: pointer;
-    }
+  .palette-sub {
+    margin: 0.2rem 0 0;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+  }
 
-    .btn-start {
-        width: 100%;
-        padding: 1rem;
-        font-weight: bold;
-        font-size: 1rem;
-        background-color: var(--accent-blue);
-        color: var(--text-dark);
-        border: 1px solid var(--border-focus);
-        border-radius: 8px;
-        cursor: pointer;
-    }
+  .palette-sub strong {
+    color: var(--accent);
+  }
 
-    .options-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 1rem;
-        padding-bottom: 0.5rem;
-        border-bottom: 1px solid var(--border-light);
-    }
+  .btn-cancel-edit {
+    min-height: 32px;
+    padding: 0 0.75rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
 
-    .options-header h4 {
-        margin: 0;
-        font-size: 0.9rem;
-        text-transform: uppercase;
-        color: var(--text-muted);
-    }
+  .block-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.55rem;
+  }
 
-    .btn-undo {
-        background: transparent;
-        border: none;
-        color: var(--text-muted);
-        font-weight: 600;
-        cursor: pointer;
-        font-size: 0.9rem;
-    }
+  .block-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+  }
 
-    .options-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 1rem;
-    }
+  .twist-label {
+    color: var(--role-twist);
+  }
 
-    .chord-btn {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 1.2rem;
-        background-color: var(--bg-main);
-        border: 1px solid var(--border-light);
-        border-radius: 8px;
-        cursor: pointer;
-        transition: all 0.2s;
-    }
-    .chord-btn:hover {
-        border-color: var(--border-focus);
-        transform: translateY(-2px);
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
-    }
+  .kbd-hint,
+  .twist-sub {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+  }
 
-    .btn-title {
-        font-weight: 800;
-        font-size: 1.2rem;
-        color: var(--text-dark);
-    }
-    .btn-subtitle {
-        font-size: 0.8rem;
-        color: var(--text-muted);
-        margin-top: 0.3rem;
-    }
+  .segmented {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 3px;
+    gap: 2px;
+    margin-top: 0.45rem;
+  }
 
-    .btn-intent {
-        font-size: 0.7rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #ea580c;
-        font-weight: 700;
-        margin-bottom: 0.4rem;
-    }
+  .segmented button {
+    min-height: 34px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.76rem;
+    font-weight: 600;
+    transition: all var(--transition-fast);
+  }
 
-    .texture-section {
-        margin-top: 2rem;
-        padding-top: 1.5rem;
-        border-top: 1px dashed var(--border-focus);
-    }
+  .segmented button:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.04);
+  }
 
-    .texture-section h4 {
-        margin: 0 0 1rem 0;
-        font-size: 0.85rem;
-        text-transform: uppercase;
-        color: var(--text-muted);
-        letter-spacing: 0.05em;
-    }
+  .segmented button.active {
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 700;
+  }
 
-    .segmented-control {
-        display: flex;
-        background-color: var(--bg-main);
-        border: 1px solid var(--border-light);
-        border-radius: 8px;
-        overflow: hidden;
-    }
+  .options-grid,
+  .twists-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
 
-    .seg-btn {
-        flex: 1;
-        padding: 0.6rem;
-        font-size: 0.85rem;
-        font-weight: 600;
-        background: transparent;
-        border: none;
-        color: var(--text-muted);
-        cursor: pointer;
-        transition: all 0.2s;
-        border-right: 1px solid var(--border-light);
-    }
-    .seg-btn:last-child {
-        border-right: none;
-    }
+  .option-card {
+    position: relative;
+    display: flex;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    transition: transform var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
+  }
 
-    .seg-btn:hover {
-        background-color: var(--bg-secondary);
-    }
-    .seg-btn.active {
-        background-color: var(--text-dark);
-        color: var(--bg-main);
-    }
+  .option-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+    background: var(--bg-hover);
+  }
 
-    .mastering-section {
-        margin-top: 1rem;
-        animation: fadeIn 0.4s ease;
+  .option-card.twist {
+    border-color: rgba(192, 132, 252, 0.24);
+  }
+
+  .option-card.twist:hover {
+    border-color: rgba(192, 132, 252, 0.55);
+  }
+
+  .option-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    background: transparent;
+    border: none;
+    padding: 0.75rem 2.2rem 0.75rem 0.85rem;
+    min-height: 86px;
+    gap: 0.15rem;
+  }
+
+  .option-top {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .option-intent {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1.25;
+  }
+
+  .option-intent.twist {
+    color: var(--role-twist);
+  }
+
+  .option-key {
+    font-size: 0.66rem;
+    color: var(--text-muted);
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-subtle);
+    padding: 0 5px;
+    border-radius: 4px;
+  }
+
+  .option-chord {
+    font-size: 1.28rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    margin-top: 0.15rem;
+  }
+
+  .option-fn {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+  }
+
+  .option-preview {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-recessed);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition-fast);
+  }
+
+  .option-preview:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  @media (max-width: 560px) {
+    .options-grid,
+    .twists-grid {
+      grid-template-columns: 1fr;
     }
-    .mastering-controls {
-        display: flex;
-        flex-direction: column;
-        gap: 1.2rem;
-        background: var(--bg-main);
-        padding: 1.5rem;
-        border-radius: 8px;
-        border: 1px solid var(--border-light);
-    }
-    .slider {
-        width: 100%;
-        cursor: pointer;
-    }
-    .val {
-        font-size: 0.8rem;
-        color: var(--text-muted);
-        text-align: right;
-        font-weight: bold;
-    }
-    @keyframes fadeIn {
-        from {
-            opacity: 0;
-            transform: translateY(10px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
+  }
 </style>
