@@ -711,20 +711,27 @@ export function buildChordFromVocabKey(
   emotionId,
   rootNote,
   degKey,
-  { complexity = "triad", prevMidiNotes = null, durationBars = 1, label = null } = {}
+  { complexity = "triad", slashOffset = null, prevMidiNotes = null, durationBars = 1, label = null } = {}
 ) {
   const pack = emotionPacks[emotionId] || emotionPacks.melancholy;
   const vocab = PACK_VOCABULARY[pack.id] || PACK_VOCABULARY.melancholy;
   const def = vocab[degKey] || Object.values(vocab)[0];
   const rootPc = getNoteIndex(rootNote);
   const preferFlats = shouldPreferFlats(rootNote, pack.type);
+  const chordRootPc = (rootPc + def.offset) % 12;
+  const resolvedSlashPc =
+    slashOffset !== null && slashOffset !== undefined
+      ? (rootPc + slashOffset + 12) % 12
+      : null;
 
   return buildChordObject({
-    rootPc: (rootPc + def.offset) % 12,
+    rootPc: chordRootPc,
     rootOffset: def.offset,
     quality: def.quality,
     complexity,
     isDominant7: Boolean(def.isDom7),
+    slashBassPc: resolvedSlashPc,
+    slashOffset: slashOffset !== null && slashOffset !== undefined ? ((slashOffset % 12) + 12) % 12 : null,
     prevMidiNotes,
     preferFlats,
     numeral: def.numeral,

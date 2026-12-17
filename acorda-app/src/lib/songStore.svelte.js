@@ -10,15 +10,22 @@ import {
 } from './harmony.js';
 import {
   initAudio,
+  ensureTrackSamplers,
   previewChord,
   previewLeadNote,
   updateMixerGains,
   startPlayback,
   stopPlayback,
   setTempo,
-  playMelodyNote
+  playMelodyNote,
+  loadVocalTake,
+  clearVocalTake,
+  playCountIn,
+  recordFullAudioMix
 } from './audioEngine.js';
+import { isMicSupported, startMicCapture } from './vocalRecorder.js';
 import { downloadMidi } from './midiExport.js';
+import { convertAudioBlobToWav } from './wavEncoder.js';
 import {
   STYLE_PRESETS,
   createDefaultTracksForStyle,
@@ -103,6 +110,21 @@ class SongStudio {
   variationCounter = $state(0);
   creatorExpanded = $state(true);
   audioReady = $state(false);
+  samplesLoading = $state(false);
+
+  vocalUrl = $state(null);
+  vocalDurationSec = $state(0);
+  isRecordingVocal = $state(false);
+  recordingElapsedSec = $state(0);
+  countInBeat = $state(0);
+  countInEnabled = $state(true);
+  autoDynamics = $state(true);
+  isExportingAudio = $state(false);
+
+  #micSession = null;
+  #recTimer = null;
+  #lastDemoWav = null;
+  #lastDemoSignature = '';
 
   undoStack = $state([]);
   toastMessage = $state('');
@@ -709,6 +731,8 @@ class SongStudio {
           slotIndex,
           chord,
           intensity: sec.intensity || 'medium',
+          sectionKind: sec.kind || 'verse',
+          sectionLength: sec.chords.length,
           sectionMelody: sec.melody || [],
           chordStartStep: stepCursor
         });
@@ -721,6 +745,12 @@ class SongStudio {
   async restartPlayback() {
     const items = this.#buildPlaybackItems();
     if (!items.length) return;
+    this.samplesLoading = true;
+    try {
+      await ensureTrackSamplers(this.tracks);
+    } finally {
+      this.samplesLoading = false;
+    }
     this.isPlaying = true;
     await startPlayback({
       items,
@@ -730,6 +760,7 @@ class SongStudio {
       tracks: this.tracks,
       rootNote: this.rootNote,
       scaleType: this.activePack.type,
+      autoDynamics: this.autoDynamics,
       loop: this.loop,
       metronome: this.metronome,
       onStep: ({ sectionId, slotIndex, chord, melodyStep }) => {
@@ -746,8 +777,199 @@ class SongStudio {
         this.playingLocation = null;
         this.playingMelodyStep = null;
         this.activeNotes = [];
+        if (this.isRecordingVocal) {
+          this.stopVocalRecording();
+        }
       }
     });
+  }
+
+  async startVocalRecording() {
+    if (this.isRecordingVocal) return;
+    if (!isMicSupported()) {
+      this.showToast('Este navegador no permite grabar micrófono');
+      return;
+    }
+    if (!this.hasAnyChords) {
+      this.showToast('Arma o añade acordes antes de grabar tu voz');
+      return;
+    }
+
+    this.stop();
+    this.samplesLoading = true;
+    try {
+      await ensureTrackSamplers(this.tracks);
+    } finally {
+      this.samplesLoading = false;
+    }
+
+    try {
+      const session = await startMicCapture();
+      this.#micSession = session;
+
+      if (this.countInEnabled) {
+        await playCountIn(this.bpm, (b) => {
+          this.countInBeat = b;
+        });
+      }
+
+      this.isRecordingVocal = true;
+      this.recordingElapsedSec = 0;
+      const started = performance.now();
+      this.#recTimer = setInterval(() => {
+        this.recordingElapsedSec = (performance.now() - started) / 1000;
+      }, 100);
+
+      // Play once cleanly alongside mic recording without overwriting take on loop
+      const prevLoop = this.loop;
+      this.loop = false;
+      await this.restartPlayback();
+      this.loop = prevLoop;
+    } catch (err) {
+      this.countInBeat = 0;
+      this.isRecordingVocal = false;
+      this.showToast(err?.message || 'No se pudo acceder al micrófono');
+    }
+  }
+
+  async stopVocalRecording() {
+    if (!this.isRecordingVocal && !this.#micSession) return;
+    if (this.#recTimer) {
+      clearInterval(this.#recTimer);
+      this.#recTimer = null;
+    }
+    this.isRecordingVocal = false;
+    this.stop();
+
+    if (this.#micSession) {
+      const { url, durationSec } = await this.#micSession.stop();
+      this.#micSession = null;
+      if (this.vocalUrl) {
+        URL.revokeObjectURL(this.vocalUrl);
+      }
+      this.vocalUrl = url;
+      this.vocalDurationSec = durationSec;
+      await loadVocalTake(url);
+      this.tracks = { ...this.tracks, vocal: { ...this.tracks.vocal, enabled: true } };
+      updateMixerGains(this.tracks);
+      this.showToast('Toma vocal lista y sincronizada con la banda');
+    }
+  }
+
+  clearVocalRecording() {
+    clearVocalTake();
+    if (this.vocalUrl) {
+      URL.revokeObjectURL(this.vocalUrl);
+    }
+    this.vocalUrl = null;
+    this.vocalDurationSec = 0;
+    this.showToast('Toma vocal eliminada');
+  }
+
+  downloadVocalTake() {
+    if (!this.vocalUrl) return;
+    const link = document.createElement('a');
+    link.href = this.vocalUrl;
+    const slug = (this.title || 'acorda-voz').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    link.download = `${slug}-voz.webm`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  #getSongAudioSignature() {
+    return JSON.stringify({
+      rootNote: this.rootNote,
+      emotionId: this.emotionId,
+      bpm: this.bpm,
+      tracks: this.tracks,
+      autoDynamics: this.autoDynamics,
+      playbackScope: this.playbackScope,
+      vocalUrl: this.vocalUrl,
+      sections: this.sections.map((s) => ({
+        id: s.id,
+        intensity: s.intensity,
+        chords: s.chords.map((c) => [c.chordName, c.durationBars, c.inversion, c.bassMidi]),
+        melody: s.melody
+      }))
+    });
+  }
+
+  async captureMixWavBlob() {
+    const items = this.#buildPlaybackItems();
+    if (!items.length) {
+      throw new Error('Añade acordes antes de generar la maqueta');
+    }
+
+    const sig = this.#getSongAudioSignature();
+    if (this.#lastDemoWav && this.#lastDemoSignature === sig) {
+      return this.#lastDemoWav;
+    }
+
+    this.stop();
+    this.isExportingAudio = true;
+    this.samplesLoading = true;
+    try {
+      await ensureTrackSamplers(this.tracks);
+      this.samplesLoading = false;
+      this.isPlaying = true;
+
+      const rawBlob = await recordFullAudioMix({
+        items,
+        bpm: this.bpm,
+        timbre: this.timbre,
+        groove: this.groove,
+        tracks: this.tracks,
+        rootNote: this.rootNote,
+        scaleType: this.activePack.type,
+        autoDynamics: this.autoDynamics,
+        metronome: false,
+        onStep: ({ sectionId, slotIndex, chord, melodyStep }) => {
+          this.playingLocation = { sectionId, slotIndex };
+          this.playingMelodyStep = melodyStep ?? null;
+          this.activeNotes = chord.notes;
+        },
+        onStop: () => {
+          this.isPlaying = false;
+          this.playingLocation = null;
+          this.playingMelodyStep = null;
+          this.activeNotes = [];
+        }
+      });
+
+      const converted = await convertAudioBlobToWav(rawBlob);
+      this.#lastDemoWav = converted;
+      this.#lastDemoSignature = sig;
+      return converted;
+    } finally {
+      this.samplesLoading = false;
+      this.isExportingAudio = false;
+    }
+  }
+
+  async exportMixAudio() {
+    if (this.isExportingAudio) return;
+    if (!this.#buildPlaybackItems().length) {
+      this.showToast('Añade acordes antes de exportar el audio');
+      return;
+    }
+
+    try {
+      this.showToast('Grabando mezcla completa en audio...');
+      const { blob, extension } = await this.captureMixWavBlob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const slug = (this.title || 'acorda').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      link.download = `${slug}-maqueta.${extension}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      this.showToast(`Maqueta .${extension.toUpperCase()} descargada`);
+    } catch {
+      this.showToast('No se pudo exportar el audio');
+    }
   }
 
   async togglePlay() {
@@ -827,7 +1049,8 @@ class SongStudio {
       ? {
           ...defaultTracks,
           ...data.tracks,
-          guitar: data.tracks.guitar || defaultTracks.guitar
+          guitar: data.tracks.guitar || defaultTracks.guitar,
+          vocal: data.tracks.vocal || defaultTracks.vocal
         }
       : defaultTracks;
     updateMixerGains(this.tracks);

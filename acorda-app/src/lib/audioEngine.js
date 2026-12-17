@@ -9,11 +9,12 @@ import {
 } from './melodyGenerator.js';
 
 export const TIMBRES = [
-  { id: 'piano', label: 'Piano Acústico' },
-  { id: 'rhodes', label: 'Electric Piano' },
-  { id: 'organ', label: 'Órgano Suave' },
-  { id: 'pad', label: 'Pad Atmosférico' },
-  { id: 'pluck', label: 'Arpa / Clave' }
+  { id: 'piano', label: 'Piano de Cola' },
+  { id: 'rhodes', label: 'Rhodes Eléctrico' },
+  { id: 'organ', label: 'Órgano Hammond' },
+  { id: 'nylon_keys', label: 'Guitarra Nylon' },
+  { id: 'pad', label: 'Orquesta / Pad' },
+  { id: 'pluck', label: 'Celesta / Arpa' }
 ];
 
 export const GROOVES = [
@@ -24,44 +25,99 @@ export const GROOVES = [
   { id: 'lofi', label: 'Lo-Fi Chill' }
 ];
 
+const MUSYNG_BASE = 'https://gleitz.github.io/midi-js-soundfonts/MusyngKite/';
+const DRUM_KIT_BASE = 'https://tonejs.github.io/audio/drum-samples/acoustic-kit/';
+
+const SOUNDFONT_MAP = {
+  // Lead
+  voice_oohs: { folder: 'voice_oohs-mp3', range: 'mid', volume: -1 },
+  choir_aahs: { folder: 'choir_aahs-mp3', range: 'mid', volume: -2 },
+  violin: { folder: 'violin-mp3', range: 'mid', volume: -3 },
+  saxophone: { folder: 'alto_sax-mp3', range: 'mid', volume: -2 },
+  flute_lead: { folder: 'flute-mp3', range: 'mid', volume: -2 },
+  guitar_lead: { folder: 'overdriven_guitar-mp3', range: 'mid', volume: -3 },
+  bell_lead: { folder: 'celesta-mp3', range: 'mid', volume: -2 },
+  // Guitar
+  acoustic_guitar: { folder: 'acoustic_guitar_steel-mp3', range: 'guitar', volume: -2 },
+  nylon_guitar: { folder: 'acoustic_guitar_nylon-mp3', range: 'guitar', volume: -2 },
+  clean_electric: { folder: 'electric_guitar_clean-mp3', range: 'guitar', volume: -2 },
+  rock_overdrive: { folder: 'overdriven_guitar-mp3', range: 'guitar', volume: -3 },
+  rock_distortion: { folder: 'distortion_guitar-mp3', range: 'guitar', volume: -4 },
+  // Keys
+  rhodes: { folder: 'electric_piano_1-mp3', range: 'mid', volume: -2 },
+  organ: { folder: 'drawbar_organ-mp3', range: 'mid', volume: -4 },
+  nylon_keys: { folder: 'acoustic_guitar_nylon-mp3', range: 'mid', volume: -2 },
+  pluck: { folder: 'celesta-mp3', range: 'mid', volume: -2 },
+  // Bass
+  electric: { folder: 'electric_bass_finger-mp3', range: 'bass', volume: -1 },
+  acoustic_bass: { folder: 'acoustic_bass-mp3', range: 'bass', volume: 0 },
+  // Pad
+  strings: { folder: 'string_ensemble_1-mp3', range: 'mid', volume: -5 },
+  choir_pad: { folder: 'choir_aahs-mp3', range: 'mid', volume: -5 },
+  voice_pad: { folder: 'voice_oohs-mp3', range: 'mid', volume: -4 }
+};
+
+const RANGE_URLS = {
+  mid: {
+    C3: 'C3.mp3',
+    G3: 'G3.mp3',
+    C4: 'C4.mp3',
+    G4: 'G4.mp3',
+    C5: 'C5.mp3'
+  },
+  guitar: {
+    E2: 'E2.mp3',
+    C3: 'C3.mp3',
+    G3: 'G3.mp3',
+    C4: 'C4.mp3',
+    G4: 'G4.mp3'
+  },
+  bass: {
+    C2: 'C2.mp3',
+    E2: 'E2.mp3',
+    G2: 'G2.mp3',
+    C3: 'C3.mp3'
+  }
+};
+
 let masterComp = null;
 let masterEq = null;
 let limiter = null;
 let reverb = null;
+let masterRecorder = null;
 
-// 6 independent mixer buses
+// 7 independent mixer buses
 let leadBus = null;
 let guitarBus = null;
 let keysBus = null;
 let bassBus = null;
 let padBus = null;
 let drumsBus = null;
+let vocalBus = null;
 
-// Keys instruments
+// Dynamic real sampler cache: key = `${busName}:${soundId}` -> { sampler, ready }
+const realSamplers = new Map();
+const samplerLoadPromises = new Map();
+
+// Piano Salamander (Keys + Lead)
 let pianoSampler = null;
-let pianoFallback = null;
 let pianoReady = false;
+let pianoFallback = null;
+
+// Fallback synths when offline or synth-specific sounds
 let rhodesSynth = null;
 let organSynth = null;
 let pluckSynth = null;
-
-// Guitar instruments
 let acousticStrings = [];
 let acousticStringIdx = 0;
 let cleanElectricSynth = null;
 let rockOverdriveSynth = null;
-
-// Bass instruments
 let warmBassSynth = null;
 let electricBassSynth = null;
 let subBassSynth = null;
-
-// Pad instruments
 let stringsPadSynth = null;
 let synthPadSynth = null;
 let choirPadSynth = null;
-
-// Lead instruments
 let warmVoiceLead = null;
 let guitarLeadSynth = null;
 let bellLeadSynth = null;
@@ -70,7 +126,9 @@ let synthLeadSynth = null;
 let pluckLeadSynth = null;
 let pianoLeadFallback = null;
 
-// Drums
+// Drums (real acoustic samples + synth fallback)
+let acousticDrumPlayers = null;
+let drumsReady = false;
 let kickSynth = null;
 let snareNoise = null;
 let snareBody = null;
@@ -78,6 +136,12 @@ let hatNoise = null;
 let openHatNoise = null;
 let crashNoise = null;
 let rimSynth = null;
+let tomSynth = null;
+
+// Vocal chain
+let vocalPlayer = null;
+let vocalReverbSend = null;
+let vocalReverb = null;
 
 // Utility
 let metroSynth = null;
@@ -102,6 +166,87 @@ function humanizeVel(vel, spread = 0.05) {
   return Math.max(0.08, Math.min(1, vel + (Math.random() - 0.5) * 2 * spread));
 }
 
+function getBusByName(busName) {
+  if (busName === 'lead') return leadBus;
+  if (busName === 'guitar') return guitarBus;
+  if (busName === 'keys') return keysBus;
+  if (busName === 'bass') return bassBus;
+  if (busName === 'pad') return padBus;
+  return keysBus;
+}
+
+function loadSamplerOnBus(busName, soundId) {
+  const spec = SOUNDFONT_MAP[soundId];
+  if (!spec) return Promise.resolve(false);
+  const key = `${busName}:${soundId}`;
+  if (realSamplers.get(key)?.ready) return Promise.resolve(true);
+  if (samplerLoadPromises.has(key)) return samplerLoadPromises.get(key);
+
+  const bus = getBusByName(busName);
+  if (!bus) return Promise.resolve(false);
+
+  const promise = new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+
+    const timer = setTimeout(() => finish(false), 4500);
+
+    try {
+      const sampler = new Tone.Sampler({
+        urls: RANGE_URLS[spec.range] || RANGE_URLS.mid,
+        baseUrl: `${MUSYNG_BASE}${spec.folder}/`,
+        onload: () => {
+          clearTimeout(timer);
+          realSamplers.set(key, { sampler, ready: true });
+          finish(true);
+        },
+        onerror: () => {
+          clearTimeout(timer);
+          finish(false);
+        }
+      }).connect(bus);
+      sampler.volume.value = spec.volume;
+      realSamplers.set(key, { sampler, ready: false });
+    } catch {
+      clearTimeout(timer);
+      finish(false);
+    }
+  });
+
+  samplerLoadPromises.set(key, promise);
+  return promise;
+}
+
+export async function ensureTrackSamplers(tracks) {
+  await initAudio();
+  if (!tracks) return;
+
+  const jobs = [];
+  if (tracks.lead?.enabled && SOUNDFONT_MAP[tracks.lead.sound]) {
+    jobs.push(loadSamplerOnBus('lead', tracks.lead.sound));
+  }
+  if (tracks.guitar?.enabled && tracks.guitar.pattern !== 'off' && SOUNDFONT_MAP[tracks.guitar.sound]) {
+    jobs.push(loadSamplerOnBus('guitar', tracks.guitar.sound));
+  }
+  if (tracks.keys?.enabled && SOUNDFONT_MAP[tracks.keys.sound]) {
+    jobs.push(loadSamplerOnBus('keys', tracks.keys.sound));
+  }
+  if (tracks.bass?.enabled && SOUNDFONT_MAP[tracks.bass.sound]) {
+    jobs.push(loadSamplerOnBus('bass', tracks.bass.sound));
+  }
+  if (tracks.pad?.enabled && SOUNDFONT_MAP[tracks.pad.sound]) {
+    jobs.push(loadSamplerOnBus('pad', tracks.pad.sound));
+  }
+
+  if (jobs.length > 0) {
+    await Promise.all(jobs);
+  }
+}
+
 export async function initAudio() {
   if (initPromise) return initPromise;
 
@@ -109,6 +254,9 @@ export async function initAudio() {
     await Tone.start();
 
     limiter = new Tone.Limiter(-1).toDestination();
+    masterRecorder = new Tone.Recorder();
+    limiter.connect(masterRecorder);
+
     masterEq = new Tone.EQ3({ low: 1.5, mid: 0, high: 1.2 }).connect(limiter);
     masterComp = new Tone.Compressor({
       threshold: -16,
@@ -119,11 +267,10 @@ export async function initAudio() {
 
     reverb = new Tone.Reverb({ decay: 2.3, wet: 0.24 }).connect(masterComp);
 
-    // 6 Buses
+    // 7 Buses
     leadBus = new Tone.Gain(0.8);
-    const leadVibrato = new Tone.Vibrato({ frequency: 5.0, depth: 0.05, wet: 0.45 });
-    const leadDelay = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.2, wet: 0.14 });
-    leadBus.chain(leadVibrato, leadDelay, reverb);
+    const leadDelay = new Tone.FeedbackDelay({ delayTime: '8n.', feedback: 0.18, wet: 0.12 });
+    leadBus.chain(leadDelay, reverb);
 
     guitarBus = new Tone.Gain(0.72).connect(reverb);
     keysBus = new Tone.Gain(0.85).connect(reverb);
@@ -131,7 +278,13 @@ export async function initAudio() {
     padBus = new Tone.Gain(0.55).connect(reverb);
     drumsBus = new Tone.Gain(0.75).connect(masterComp);
 
-    // Acoustic 6-string physical model pool
+    // Vocal bus with compressor + presence EQ + space reverb
+    vocalBus = new Tone.Gain(0.9).connect(masterComp);
+    vocalReverb = new Tone.Reverb({ decay: 2.1, wet: 1 }).connect(masterComp);
+    vocalReverbSend = new Tone.Gain(0.22).connect(vocalReverb);
+    vocalBus.connect(vocalReverbSend);
+
+    // Acoustic 6-string physical model fallback
     const acousticBodyEq = new Tone.EQ3({ low: 2.2, mid: -1.5, high: 1.5 }).connect(guitarBus);
     acousticStrings = Array.from({ length: 6 }, () => {
       const s = new Tone.PluckSynth({
@@ -143,7 +296,6 @@ export async function initAudio() {
       return s;
     });
 
-    // Clean electric guitar with stereo chorus
     const cleanChorus = new Tone.Chorus({
       frequency: 1.6,
       delayTime: 3.5,
@@ -158,7 +310,6 @@ export async function initAudio() {
     }).connect(cleanChorus);
     cleanElectricSynth.volume.value = -6;
 
-    // Rock overdrive guitar
     const rockDist = new Tone.Distortion({ distortion: 0.52, oversample: '2x' });
     const rockCabFilter = new Tone.Filter(2500, 'lowpass');
     const rockEq = new Tone.EQ3({ low: 2, mid: 3, high: -1.8 }).connect(guitarBus);
@@ -169,9 +320,8 @@ export async function initAudio() {
     }).connect(rockDist);
     rockOverdriveSynth.volume.value = -10;
 
-    // Keys
+    // Keys fallbacks
     pianoFallback = createFallbackPoly(-5).connect(keysBus);
-
     rhodesSynth = new Tone.PolySynth(Tone.FMSynth, {
       harmonicity: 2,
       modulationIndex: 1.6,
@@ -193,7 +343,7 @@ export async function initAudio() {
     }).connect(keysBus);
     pluckSynth.volume.value = -5;
 
-    // Pads
+    // Pads fallbacks
     stringsPadSynth = new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: 'sawtooth' },
       envelope: { attack: 0.42, decay: 0.5, sustain: 0.75, release: 1.8 }
@@ -216,7 +366,7 @@ export async function initAudio() {
     }).connect(padBus);
     choirPadSynth.volume.value = -10;
 
-    // Bass
+    // Bass fallbacks
     warmBassSynth = new Tone.MonoSynth({
       oscillator: { type: 'triangle' },
       filter: { Q: 1.4, type: 'lowpass', rolloff: -12 },
@@ -254,7 +404,7 @@ export async function initAudio() {
     }).connect(bassBus);
     subBassSynth.volume.value = -6;
 
-    // Lead voices (expressive monophonic & polyphonic)
+    // Lead fallbacks
     warmVoiceLead = new Tone.MonoSynth({
       portamento: 0.055,
       oscillator: { type: 'triangle' },
@@ -323,7 +473,7 @@ export async function initAudio() {
     }).connect(leadBus);
     pluckLeadSynth.volume.value = -5;
 
-    // Drums with subtle room send on snare & crash
+    // Drums room + real kit + synth fallback
     const drumRoomSend = new Tone.Gain(0.18).connect(reverb);
     drumsBus.connect(drumRoomSend);
 
@@ -377,7 +527,33 @@ export async function initAudio() {
     }).connect(drumsBus);
     rimSynth.volume.value = -12;
 
-    // Metronome & direct piano play
+    tomSynth = new Tone.MembraneSynth({
+      pitchDecay: 0.06,
+      octaves: 3.5,
+      envelope: { attack: 0.002, decay: 0.24, sustain: 0, release: 0.15 }
+    }).connect(drumsBus);
+    tomSynth.volume.value = -6;
+
+    // Load real acoustic drum kit
+    try {
+      acousticDrumPlayers = new Tone.Players(
+        {
+          kick: `${DRUM_KIT_BASE}kick.mp3`,
+          snare: `${DRUM_KIT_BASE}snare.mp3`,
+          hihat: `${DRUM_KIT_BASE}hihat.mp3`,
+          tom1: `${DRUM_KIT_BASE}tom1.mp3`,
+          tom2: `${DRUM_KIT_BASE}tom2.mp3`,
+          tom3: `${DRUM_KIT_BASE}tom3.mp3`
+        },
+        () => {
+          drumsReady = true;
+        }
+      ).connect(drumsBus);
+      acousticDrumPlayers.volume.value = -2;
+    } catch {
+      drumsReady = false;
+    }
+
     metroSynth = new Tone.MembraneSynth({
       pitchDecay: 0.01,
       octaves: 2,
@@ -391,14 +567,10 @@ export async function initAudio() {
     }).connect(reverb);
     melodySynth.volume.value = -6;
 
-    // Load Salamander sampler with non-blocking fallback if offline
+    // Salamander Grand Piano
     try {
       pianoSampler = new Tone.Sampler({
-        urls: {
-          C3: 'C3.mp3',
-          C4: 'C4.mp3',
-          C5: 'C5.mp3'
-        },
+        urls: { C3: 'C3.mp3', C4: 'C4.mp3', C5: 'C5.mp3' },
         baseUrl: 'https://tonejs.github.io/audio/salamander/',
         onload: () => {
           pianoReady = true;
@@ -411,11 +583,9 @@ export async function initAudio() {
 
       await Promise.race([
         Tone.loaded(),
-        new Promise((resolve) => setTimeout(resolve, 3500))
+        new Promise((resolve) => setTimeout(resolve, 3200))
       ]);
-      if (pianoSampler.loaded) {
-        pianoReady = true;
-      }
+      if (pianoSampler.loaded) pianoReady = true;
     } catch {
       pianoReady = false;
     }
@@ -424,7 +594,15 @@ export async function initAudio() {
   return initPromise;
 }
 
+function getRealSampler(busName, soundId) {
+  const entry = realSamplers.get(`${busName}:${soundId}`);
+  return entry?.ready ? entry.sampler : null;
+}
+
 function getKeysInstrument(soundId) {
+  const real = getRealSampler('keys', soundId);
+  if (real) return real;
+
   if (soundId === 'rhodes' && rhodesSynth) return rhodesSynth;
   if (soundId === 'organ' && organSynth) return organSynth;
   if (soundId === 'pluck' && pluckSynth) return pluckSynth;
@@ -434,26 +612,86 @@ function getKeysInstrument(soundId) {
 }
 
 function getBassInstrument(soundId) {
-  if (soundId === 'electric' && electricBassSynth) return electricBassSynth;
-  if (soundId === 'sub' && subBassSynth) return subBassSynth;
-  return warmBassSynth;
+  const real = getRealSampler('bass', soundId);
+  if (real) return { inst: real, isSampler: true };
+
+  if (soundId === 'electric' && electricBassSynth) return { inst: electricBassSynth, isSampler: false };
+  if (soundId === 'sub' && subBassSynth) return { inst: subBassSynth, isSampler: false };
+  return { inst: warmBassSynth, isSampler: false };
 }
 
 function getPadInstrument(soundId) {
+  const real = getRealSampler('pad', soundId);
+  if (real) return real;
+
   if (soundId === 'synth_pad' && synthPadSynth) return synthPadSynth;
   if (soundId === 'choir_pad' && choirPadSynth) return choirPadSynth;
   return stringsPadSynth;
 }
 
 function getLeadInstrument(soundId) {
-  if (soundId === 'warm_voice' && warmVoiceLead) return warmVoiceLead;
-  if (soundId === 'guitar_lead' && guitarLeadSynth) return guitarLeadSynth;
-  if (soundId === 'bell_lead' && bellLeadSynth) return bellLeadSynth;
-  if (soundId === 'flute_lead' && fluteLeadSynth) return fluteLeadSynth;
-  if (soundId === 'synth_lead' && synthLeadSynth) return synthLeadSynth;
-  if (soundId === 'pluck_lead' && pluckLeadSynth) return pluckLeadSynth;
-  if (pianoReady && pianoSampler) return pianoSampler;
-  return pianoLeadFallback;
+  const real = getRealSampler('lead', soundId);
+  if (real) return { inst: real, isMono: false };
+
+  if (soundId === 'warm_voice' && warmVoiceLead) return { inst: warmVoiceLead, isMono: true };
+  if (soundId === 'guitar_lead' && guitarLeadSynth) return { inst: guitarLeadSynth, isMono: true };
+  if (soundId === 'bell_lead' && bellLeadSynth) return { inst: bellLeadSynth, isMono: false };
+  if (soundId === 'flute_lead' && fluteLeadSynth) return { inst: fluteLeadSynth, isMono: false };
+  if (soundId === 'synth_lead' && synthLeadSynth) return { inst: synthLeadSynth, isMono: false };
+  if (soundId === 'pluck_lead' && pluckLeadSynth) return { inst: pluckLeadSynth, isMono: false };
+  if (pianoReady && pianoSampler) return { inst: pianoSampler, isMono: false };
+  return { inst: pianoLeadFallback, isMono: false };
+}
+
+export async function loadVocalTake(url) {
+  await initAudio();
+  clearVocalTake();
+  if (!url) return false;
+
+  const vocalComp = new Tone.Compressor({ threshold: -18, ratio: 3.2, attack: 0.01, release: 0.16 });
+  const vocalEq = new Tone.EQ3({ low: -2.5, mid: 2.2, high: 2.4 }).connect(vocalBus);
+  vocalComp.connect(vocalEq);
+
+  return new Promise((resolve) => {
+    try {
+      vocalPlayer = new Tone.Player({
+        url,
+        onload: () => resolve(true),
+        onerror: () => resolve(false)
+      }).connect(vocalComp);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+export function clearVocalTake() {
+  if (vocalPlayer) {
+    try {
+      vocalPlayer.stop();
+      vocalPlayer.dispose();
+    } catch {
+      // Ignore dispose errors
+    }
+    vocalPlayer = null;
+  }
+}
+
+export function setVocalSpace(space = 'studio') {
+  if (!vocalReverbSend) return;
+  const wet = space === 'dry' ? 0.04 : space === 'hall' ? 0.45 : 0.22;
+  vocalReverbSend.gain.rampTo(wet, 0.08);
+}
+
+export async function playCountIn(bpm = 110, onBeat = null) {
+  await initAudio();
+  const beatMs = (60 / Math.max(40, Math.min(220, bpm))) * 1000;
+  for (let b = 1; b <= 4; b++) {
+    if (onBeat) onBeat(b);
+    metroSynth?.triggerAttackRelease(b === 1 ? 'C5' : 'G4', '32n', Tone.now() + 0.005, b === 1 ? 0.85 : 0.55);
+    await new Promise((resolve) => setTimeout(resolve, beatMs));
+  }
+  if (onBeat) onBeat(0);
 }
 
 export function updateMixerGains(tracks) {
@@ -471,6 +709,8 @@ export function updateMixerGains(tracks) {
   if (bassBus) bassBus.gain.rampTo(resolveGain(tracks.bass), 0.05);
   if (padBus) padBus.gain.rampTo(resolveGain(tracks.pad), 0.05);
   if (drumsBus) drumsBus.gain.rampTo(resolveGain(tracks.drums), 0.05);
+  if (vocalBus) vocalBus.gain.rampTo(resolveGain(tracks.vocal), 0.05);
+  if (tracks.vocal?.pattern) setVocalSpace(tracks.vocal.pattern);
 }
 
 export function setTempo(bpm) {
@@ -481,6 +721,9 @@ export function setTempo(bpm) {
 export async function previewChord(chord, timbreId = 'piano') {
   if (!chord || !chord.notes?.length) return;
   await initAudio();
+  if (SOUNDFONT_MAP[timbreId]) {
+    await loadSamplerOnBus('keys', timbreId);
+  }
   const inst = getKeysInstrument(timbreId);
   if (!inst) return;
 
@@ -502,10 +745,13 @@ export async function playMelodyNote(noteName, duration = '8n') {
   inst.triggerAttackRelease(noteName, duration, Tone.now() + 0.005, 0.88);
 }
 
-export async function previewLeadNote(noteName, leadSound = 'warm_voice') {
+export async function previewLeadNote(noteName, leadSound = 'voice_oohs') {
   if (!noteName) return;
   await initAudio();
-  const inst = getLeadInstrument(leadSound);
+  if (SOUNDFONT_MAP[leadSound]) {
+    await loadSamplerOnBus('lead', leadSound);
+  }
+  const { inst } = getLeadInstrument(leadSound);
   if (!inst) return;
   inst.triggerAttackRelease(noteName, '4n', Tone.now() + 0.005, 0.88);
 }
@@ -516,6 +762,19 @@ export async function previewDrumHit(piece = 'kick') {
 }
 
 function triggerDrumPiece(piece, time, velocity) {
+  const useReal = drumsReady && acousticDrumPlayers?.loaded;
+  if (useReal && ['kick', 'snare', 'hat', 'tom1', 'tom2', 'tom3'].includes(piece)) {
+    const playerKey = piece === 'hat' ? 'hihat' : piece;
+    try {
+      const player = acousticDrumPlayers.player(playerKey);
+      player.volume.value = Tone.gainToDb(Math.max(0.15, velocity));
+      player.start(time);
+      return;
+    } catch {
+      // Fallback to synth below
+    }
+  }
+
   if (piece === 'kick' && kickSynth) {
     kickSynth.triggerAttackRelease('C1', '8n', time, velocity);
   } else if (piece === 'snare') {
@@ -529,6 +788,12 @@ function triggerDrumPiece(piece, time, velocity) {
     crashNoise.triggerAttackRelease('2n', time, velocity);
   } else if (piece === 'rim' && rimSynth) {
     rimSynth.triggerAttackRelease('G4', '32n', time, velocity);
+  } else if (piece === 'tom1' && tomSynth) {
+    tomSynth.triggerAttackRelease('D3', '8n', time, velocity);
+  } else if (piece === 'tom2' && tomSynth) {
+    tomSynth.triggerAttackRelease('A2', '8n', time, velocity);
+  } else if (piece === 'tom3' && tomSynth) {
+    tomSynth.triggerAttackRelease('F2', '8n', time, velocity);
   }
 }
 
@@ -539,15 +804,103 @@ function triggerAcousticStrum(midiNotes, baseTime, direction = 'down') {
   ordered.forEach((m, idx) => {
     const str = acousticStrings[acousticStringIdx % acousticStrings.length];
     acousticStringIdx += 1;
-    // PluckSynth only supports triggerAttack(note, time)
     str.triggerAttack(midiToNoteName(m), baseTime + idx * stepSec);
   });
 }
 
-function scheduleGuitarEvents(soundId, events, startTime, beatSec) {
-  if (!events.length) return;
+export function getDynamicBarProfile({
+  sectionKind = 'verse',
+  intensity = 'medium',
+  slotIndex = 0,
+  sectionLength = 4,
+  autoDynamics = true,
+  anySolo = false
+}) {
+  if (!autoDynamics || anySolo) {
+    return {
+      drumsMult: 1,
+      padMult: 1,
+      guitarMult: 1,
+      bassMult: 1,
+      keysMult: 1,
+      cutoffBeats: null
+    };
+  }
 
-  if (soundId === 'acoustic_guitar') {
+  const isFirstHalf = slotIndex < Math.ceil(sectionLength / 2);
+  const isLastBar = slotIndex >= sectionLength - 1;
+
+  if (sectionKind === 'verse' || intensity === 'soft') {
+    // Intimate opening bars: drop drums & pad completely so voice/piano/guitar breathe
+    return {
+      drumsMult: isFirstHalf ? 0 : 0.55,
+      padMult: isFirstHalf ? 0 : 0.38,
+      guitarMult: isFirstHalf ? 0.35 : 0.65,
+      bassMult: isFirstHalf ? 0.68 : 0.85,
+      keysMult: 0.92,
+      cutoffBeats: null
+    };
+  }
+
+  if (sectionKind === 'prechorus') {
+    const progress = sectionLength > 1 ? slotIndex / (sectionLength - 1) : 1;
+    const ramp = 0.72 + progress * 0.28;
+    return {
+      drumsMult: ramp,
+      padMult: 0.65 + progress * 0.35,
+      guitarMult: ramp,
+      bassMult: 0.88 + progress * 0.12,
+      keysMult: 0.95,
+      // Dramatic beat-4 pause before chorus explosion
+      cutoffBeats: isLastBar ? 3 : null
+    };
+  }
+
+  if (sectionKind === 'bridge') {
+    return {
+      drumsMult: isFirstHalf ? 0 : 0.72,
+      padMult: 0.82,
+      guitarMult: isFirstHalf ? 0.55 : 0.82,
+      bassMult: isFirstHalf ? 0.62 : 0.88,
+      keysMult: 0.94,
+      cutoffBeats: isLastBar ? 3.5 : null
+    };
+  }
+
+  // Chorus / Outro / full
+  return {
+    drumsMult: 1,
+    padMult: 1,
+    guitarMult: 1,
+    bassMult: 1,
+    keysMult: 1,
+    cutoffBeats: null
+  };
+}
+
+function scheduleGuitarEvents(soundId, events, startTime, beatSec, velMult = 1) {
+  if (!events.length || velMult <= 0.02) return;
+
+  const realSampler = getRealSampler('guitar', soundId);
+  if (realSampler) {
+    events.forEach((ev) => {
+      const baseT = humanizeTime(startTime + ev.beatOffset * beatSec, 0.006);
+      const durSec = Math.max(0.1, ev.durationBeats * beatSec * (ev.palmMute ? 0.5 : 0.92));
+      const ordered = ev.direction === 'up' ? [...ev.midiNotes].reverse() : ev.midiNotes;
+      const strumGap = soundId === 'rock_overdrive' || soundId === 'rock_distortion' ? 0.009 : 0.017;
+      ordered.forEach((m, idx) => {
+        realSampler.triggerAttackRelease(
+          midiToNoteName(m),
+          durSec,
+          baseT + idx * strumGap,
+          humanizeVel(ev.velocity * velMult, 0.05)
+        );
+      });
+    });
+    return;
+  }
+
+  if (soundId === 'acoustic_guitar' || soundId === 'nylon_guitar') {
     events.forEach((ev) => {
       const t = humanizeTime(startTime + ev.beatOffset * beatSec, 0.006);
       triggerAcousticStrum(ev.midiNotes, t, ev.direction);
@@ -555,20 +908,23 @@ function scheduleGuitarEvents(soundId, events, startTime, beatSec) {
     return;
   }
 
-  const synth = soundId === 'rock_overdrive' ? rockOverdriveSynth : cleanElectricSynth;
+  const synth =
+    soundId === 'rock_overdrive' || soundId === 'rock_distortion'
+      ? rockOverdriveSynth
+      : cleanElectricSynth;
   if (!synth) return;
 
   events.forEach((ev) => {
     const baseT = humanizeTime(startTime + ev.beatOffset * beatSec, 0.006);
     const durSec = Math.max(0.09, ev.durationBeats * beatSec * (ev.palmMute ? 0.55 : 0.9));
     const ordered = ev.direction === 'up' ? [...ev.midiNotes].reverse() : ev.midiNotes;
-    const strumGap = soundId === 'rock_overdrive' ? 0.007 : 0.014;
+    const strumGap = soundId === 'rock_overdrive' || soundId === 'rock_distortion' ? 0.007 : 0.014;
     ordered.forEach((m, idx) => {
       synth.triggerAttackRelease(
         midiToNoteName(m),
         durSec,
         baseT + idx * strumGap,
-        humanizeVel(ev.velocity, 0.05)
+        humanizeVel(ev.velocity * velMult, 0.05)
       );
     });
   });
@@ -659,9 +1015,10 @@ function scheduleKeysPattern(inst, chord, startTime, durationSec, grooveId, beat
   });
 }
 
-function schedulePadPattern(inst, chord, startTime, durationSec, pattern, intensity, beatSec) {
-  if (!inst || !chord?.midiNotes?.length) return;
-  const vel = intensity === 'soft' ? 0.42 : intensity === 'full' ? 0.66 : 0.52;
+function schedulePadPattern(inst, chord, startTime, durationSec, pattern, intensity, beatSec, velMult = 1) {
+  if (!inst || !chord?.midiNotes?.length || velMult <= 0.02) return;
+  const baseVel = intensity === 'soft' ? 0.42 : intensity === 'full' ? 0.66 : 0.52;
+  const vel = baseVel * velMult;
   let notes = chord.notes;
 
   if (pattern === 'shimmer') {
@@ -688,6 +1045,7 @@ export async function startPlayback({
   tracks = null,
   rootNote = 'C',
   scaleType = 'minor',
+  autoDynamics = true,
   loop = true,
   metronome = false,
   onStep = null,
@@ -697,14 +1055,16 @@ export async function startPlayback({
   await initAudio();
 
   const effectiveTracks = tracks || {
-    lead: { enabled: false, solo: false, volume: 0.75, sound: 'warm_voice' },
+    lead: { enabled: false, solo: false, volume: 0.75, sound: 'voice_oohs' },
     guitar: { enabled: false, solo: false, volume: 0.65, sound: 'acoustic_guitar', pattern: 'off' },
     keys: { enabled: true, solo: false, volume: 0.85, sound: timbre, pattern: groove },
-    bass: { enabled: true, solo: false, volume: 0.8, sound: 'warm', pattern: 'sustained' },
+    bass: { enabled: true, solo: false, volume: 0.8, sound: 'electric', pattern: 'sustained' },
     pad: { enabled: false, solo: false, volume: 0.5, sound: 'strings', pattern: 'warm_swell' },
-    drums: { enabled: false, solo: false, volume: 0.7, sound: 'kit', pattern: 'off' }
+    drums: { enabled: false, solo: false, volume: 0.7, sound: 'kit', pattern: 'off' },
+    vocal: { enabled: true, solo: false, volume: 0.9, sound: 'mic', pattern: 'studio' }
   };
 
+  await ensureTrackSamplers(effectiveTracks);
   updateMixerGains(effectiveTracks);
 
   const transport = Tone.getTransport();
@@ -718,6 +1078,18 @@ export async function startPlayback({
   const sixteenthSec = beatSec * 0.25;
   let cursorSec = 0;
 
+  if (vocalPlayer?.loaded && effectiveTracks.vocal?.enabled) {
+    transport.schedule((time) => {
+      try {
+        vocalPlayer?.start(time, 0);
+      } catch {
+        // Ignore player start errors
+      }
+    }, 0);
+  }
+
+  const anySolo = Object.values(effectiveTracks).some((t) => t?.solo);
+
   items.forEach((item) => {
     const chord = item.chord;
     const bars = chord.durationBars || 1;
@@ -726,74 +1098,88 @@ export async function startPlayback({
     const chordSteps = Math.max(4, Math.round(bars * STEPS_PER_BAR));
     const startStep = item.chordStartStep ?? 0;
     const intensity = item.intensity || 'medium';
+    const sectionKind = item.sectionKind || 'verse';
+    const sectionLength = item.sectionLength || 4;
+    const dyn = getDynamicBarProfile({
+      sectionKind,
+      intensity,
+      slotIndex: item.slotIndex || 0,
+      sectionLength,
+      autoDynamics,
+      anySolo
+    });
+    const activeBeats = dyn.cutoffBeats ? Math.min(durationBeats, dyn.cutoffBeats) : durationBeats;
+    const activeDurSec = activeBeats * beatSec;
     const eventTime = cursorSec;
 
     transport.schedule((time) => {
       // 1. Guitar
-      if (effectiveTracks.guitar?.enabled && effectiveTracks.guitar.pattern !== 'off') {
+      if (effectiveTracks.guitar?.enabled && effectiveTracks.guitar.pattern !== 'off' && dyn.guitarMult > 0.02) {
         const guitarEvents = buildGuitarEventsForChord(
           chord,
           effectiveTracks.guitar.pattern || 'strum_pop',
           durationBeats,
           intensity
-        );
-        scheduleGuitarEvents(effectiveTracks.guitar.sound, guitarEvents, time, beatSec);
+        ).filter((ev) => ev.beatOffset < activeBeats - 0.05);
+        scheduleGuitarEvents(effectiveTracks.guitar.sound, guitarEvents, time, beatSec, dyn.guitarMult);
       }
 
       // 2. Keys
-      if (effectiveTracks.keys?.enabled) {
+      if (effectiveTracks.keys?.enabled && dyn.keysMult > 0.02) {
         const keysInst = getKeysInstrument(effectiveTracks.keys.sound || timbre);
         scheduleKeysPattern(
           keysInst,
           chord,
           time,
-          durationSec,
+          activeDurSec,
           effectiveTracks.keys.pattern || groove,
           beatSec
         );
       }
 
-      // 3. Bass (strictly increasing timestamps for MonoSynth)
-      if (effectiveTracks.bass?.enabled) {
-        const bassInst = getBassInstrument(effectiveTracks.bass.sound);
+      // 3. Bass
+      if (effectiveTracks.bass?.enabled && dyn.bassMult > 0.02) {
+        const { inst: bassInst, isSampler } = getBassInstrument(effectiveTracks.bass.sound);
         const bassEvents = buildBassEventsForChord(
           chord,
           effectiveTracks.bass.pattern || 'sustained',
           durationBeats,
           rootNote,
           scaleType
-        );
+        ).filter((ev) => ev.beatOffset < activeBeats - 0.05);
         let lastBassT = -1;
         bassEvents.forEach((ev) => {
           const rawT = humanizeTime(time + ev.beatOffset * beatSec, 0.004);
-          const safeT = Math.max(rawT, lastBassT + 0.005);
+          const safeT = isSampler ? rawT : Math.max(rawT, lastBassT + 0.005);
           lastBassT = safeT;
+          const clippedDur = Math.min(ev.durationBeats, Math.max(0.15, activeBeats - ev.beatOffset));
           bassInst?.triggerAttackRelease(
             midiToNoteName(ev.midi),
-            Math.max(0.12, ev.durationBeats * beatSec),
+            Math.max(0.12, clippedDur * beatSec),
             safeT,
-            humanizeVel(ev.velocity, 0.04)
+            humanizeVel(ev.velocity * dyn.bassMult, 0.04)
           );
         });
       }
 
       // 4. Pad
-      if (effectiveTracks.pad?.enabled) {
+      if (effectiveTracks.pad?.enabled && dyn.padMult > 0.02) {
         const padInst = getPadInstrument(effectiveTracks.pad.sound);
         schedulePadPattern(
           padInst,
           chord,
           time,
-          durationSec,
+          activeDurSec,
           effectiveTracks.pad.pattern || 'warm_swell',
           intensity,
-          beatSec
+          beatSec,
+          dyn.padMult
         );
       }
 
       // 5. Drums
-      if (effectiveTracks.drums?.enabled && effectiveTracks.drums.pattern !== 'off') {
-        const totalSixteenths = Math.round(bars * 16);
+      if (effectiveTracks.drums?.enabled && effectiveTracks.drums.pattern !== 'off' && dyn.drumsMult > 0.02) {
+        const totalSixteenths = Math.round(activeBeats * 4);
         const barRepeats = Math.max(1, Math.ceil(bars));
         for (let b = 0; b < barRepeats; b++) {
           const barEvents = buildDrumEventsForBar(
@@ -808,15 +1194,15 @@ export async function startPlayback({
                 time + absSixteenth * sixteenthSec + (ev.timingOffset || 0),
                 0.004
               );
-              triggerDrumPiece(ev.piece, hitT, humanizeVel(ev.velocity, 0.05));
+              triggerDrumPiece(ev.piece, hitT, humanizeVel(ev.velocity * dyn.drumsMult, 0.05));
             }
           });
         }
       }
 
-      // 6. Lead Melody (legato & strictly increasing timestamps for MonoSynth)
+      // 6. Lead Melody
       if (effectiveTracks.lead?.enabled && Array.isArray(item.sectionMelody)) {
-        const leadInst = getLeadInstrument(effectiveTracks.lead.sound);
+        const { inst: leadInst, isMono } = getLeadInstrument(effectiveTracks.lead.sound);
         const sliceNotes = item.sectionMelody
           .filter((note) => note.step >= startStep && note.step < startStep + chordSteps)
           .sort((a, b) => a.step - b.step);
@@ -826,7 +1212,7 @@ export async function startPlayback({
           const localStep = note.step - startStep;
           const midi = resolveMelodyNoteMidi(note, rootNote, scaleType);
           const rawT = humanizeTime(time + localStep * eighthSec, 0.006);
-          const safeT = Math.max(rawT, lastLeadT + 0.008);
+          const safeT = isMono ? Math.max(rawT, lastLeadT + 0.008) : rawT;
           lastLeadT = safeT;
           const noteDur = Math.max(0.14, (note.durationSteps || 1) * eighthSec * 1.02);
           leadInst?.triggerAttackRelease(
@@ -899,10 +1285,31 @@ export async function startPlayback({
         stopPlayback();
         if (onStop) onStop();
       }, time);
-    }, totalDurationSec + 0.05);
+    }, totalDurationSec + 0.08);
   }
 
   transport.start('+0.04');
+}
+
+export async function recordFullAudioMix(playbackOptions) {
+  await initAudio();
+  if (!masterRecorder) throw new Error('Recorder unavailable');
+
+  await masterRecorder.start();
+
+  return new Promise((resolve) => {
+    startPlayback({
+      ...playbackOptions,
+      loop: false,
+      onStop: async () => {
+        if (playbackOptions.onStop) playbackOptions.onStop();
+        setTimeout(async () => {
+          const recording = await masterRecorder.stop();
+          resolve(recording);
+        }, 350);
+      }
+    });
+  });
 }
 
 export function stopPlayback() {
@@ -910,6 +1317,20 @@ export function stopPlayback() {
   transport.stop();
   transport.cancel(0);
   transport.loop = false;
+
+  try {
+    vocalPlayer?.stop();
+  } catch {
+    // Ignore stop errors
+  }
+
+  for (const entry of realSamplers.values()) {
+    try {
+      entry.sampler?.releaseAll?.();
+    } catch {
+      // Ignore release errors
+    }
+  }
 
   [
     pianoSampler,
@@ -936,7 +1357,7 @@ export function stopPlayback() {
     try {
       inst?.releaseAll?.();
     } catch {
-      // Ignore release errors when synth hasn't triggered
+      // Ignore release errors
     }
   });
 }

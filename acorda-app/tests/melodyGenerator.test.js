@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { getScalePitchClasses } from '../src/lib/harmony.js';
 import { generateSongBlueprint } from '../src/lib/songGenerator.js';
 import {
+  TRACK_SOUNDS,
   BASS_PATTERNS,
   GUITAR_PATTERNS,
   DRUM_PATTERNS,
@@ -28,6 +29,9 @@ test('generateSectionMelody stays within scale across transpositions and section
     assert.ok(Array.isArray(sec.melody) && sec.melody.length > 0, `${sec.kind} should have melody`);
     const uniqueDurations = new Set(sec.melody.map((n) => n.durationSteps));
     assert.ok(uniqueDurations.size >= 2, `${sec.kind} melody should mix short and sustained notes`);
+    // Verify breathing rests exist (does not densely occupy all 32 steps)
+    const occupiedSteps = sec.melody.reduce((sum, n) => sum + n.durationSteps, 0);
+    assert.ok(occupiedSteps < 30, `${sec.kind} melody should leave breathing rests`);
     for (const note of sec.melody) {
       assert.ok(note.degreeIdx >= 0 && note.degreeIdx <= 7);
       assert.ok(note.step >= 0 && note.step < 32);
@@ -80,4 +84,15 @@ test('buildBassEventsForChord and buildDrumEventsForBar produce valid events for
       }
     }
   }
+
+  const rockBar4 = buildDrumEventsForBar('rock', 'full', 3);
+  const tomPieces = new Set(rockBar4.map((e) => e.piece));
+  assert.ok(tomPieces.has('tom1') && tomPieces.has('tom2') && tomPieces.has('tom3'));
+
+  const leadIds = new Set(TRACK_SOUNDS.lead.map((s) => s.id));
+  assert.ok(leadIds.has('voice_oohs') && leadIds.has('violin') && leadIds.has('saxophone'));
+  const guitarIds = new Set(TRACK_SOUNDS.guitar.map((s) => s.id));
+  assert.ok(guitarIds.has('nylon_guitar'));
+  const bassIds = new Set(TRACK_SOUNDS.bass.map((s) => s.id));
+  assert.ok(bassIds.has('acoustic_bass'));
 });

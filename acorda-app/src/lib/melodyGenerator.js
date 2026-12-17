@@ -11,36 +11,46 @@ export const STEPS_PER_BAR = 8; // Eighth notes per 4/4 bar
 
 export const TRACK_SOUNDS = {
   lead: [
-    { id: 'warm_voice', label: 'Voz / Lead Fluido' },
-    { id: 'guitar_lead', label: 'Guitarra Solista' },
-    { id: 'piano_lead', label: 'Piano Melódico' },
-    { id: 'bell_lead', label: 'Campana Suave' },
-    { id: 'flute_lead', label: 'Flauta Etérea' },
+    { id: 'voice_oohs', label: "Voz Humana 'Oohs'" },
+    { id: 'choir_aahs', label: "Coro Vocal 'Aahs'" },
+    { id: 'violin', label: 'Violín Solista' },
+    { id: 'saxophone', label: 'Saxofón Alto' },
+    { id: 'flute_lead', label: 'Flauta Traversa Real' },
+    { id: 'guitar_lead', label: 'Guitarra Solista Rock' },
+    { id: 'piano_lead', label: 'Piano de Cola' },
+    { id: 'bell_lead', label: 'Celesta Real' },
+    { id: 'warm_voice', label: 'Synth Vocal Fluido' },
     { id: 'synth_lead', label: 'Sinte Cálido' },
     { id: 'pluck_lead', label: 'Cuerda Punteada' }
   ],
   guitar: [
-    { id: 'acoustic_guitar', label: 'Guitarra Acústica' },
+    { id: 'acoustic_guitar', label: 'Guitarra Acústica Acero' },
+    { id: 'nylon_guitar', label: 'Guitarra Clásica Nylon' },
     { id: 'clean_electric', label: 'Eléctrica Limpia' },
-    { id: 'rock_overdrive', label: 'Eléctrica Rock / Overdrive' }
+    { id: 'rock_overdrive', label: 'Eléctrica Rock Overdrive' },
+    { id: 'rock_distortion', label: 'Eléctrica Distorsión' }
   ],
   keys: [
-    { id: 'piano', label: 'Piano Acústico' },
-    { id: 'rhodes', label: 'Electric Piano' },
-    { id: 'organ', label: 'Órgano Suave' },
-    { id: 'pluck', label: 'Arpa / Clave' }
+    { id: 'piano', label: 'Piano de Cola' },
+    { id: 'rhodes', label: 'Rhodes Eléctrico' },
+    { id: 'organ', label: 'Órgano Hammond' },
+    { id: 'nylon_keys', label: 'Guitarra Nylon Armónica' },
+    { id: 'pluck', label: 'Celesta / Arpa' }
   ],
   bass: [
-    { id: 'warm', label: 'Bajo Redondo' },
-    { id: 'electric', label: 'Bajo Eléctrico' },
-    { id: 'sub', label: 'Bajo Profundo' }
+    { id: 'electric', label: 'Bajo Eléctrico Real' },
+    { id: 'acoustic_bass', label: 'Contrabajo / Acústico' },
+    { id: 'warm', label: 'Bajo Redondo Synth' },
+    { id: 'sub', label: 'Sub-Bajo Cine' }
   ],
   pad: [
-    { id: 'strings', label: 'Cuerdas Cálidas' },
-    { id: 'synth_pad', label: 'Pad Atmosférico' },
-    { id: 'choir_pad', label: 'Coro Suave' }
+    { id: 'strings', label: 'Orquesta de Cuerdas' },
+    { id: 'choir_pad', label: "Coro Humano 'Aahs'" },
+    { id: 'voice_pad', label: "Voces Suaves 'Oohs'" },
+    { id: 'synth_pad', label: 'Pad Atmosférico' }
   ],
-  drums: [{ id: 'kit', label: 'Batería Estudio' }]
+  drums: [{ id: 'kit', label: 'Batería Acústica Real' }],
+  vocal: [{ id: 'mic', label: 'Tu Voz (Micrófono)' }]
 };
 
 export const GUITAR_PATTERNS = [
@@ -135,141 +145,142 @@ function getChordDegreesInScale(chord, scalePcs) {
   return matches.length > 0 ? matches : [0, 2, 4, 7];
 }
 
-// 4-bar Question -> Answer phrase arcs (8 eighth-note steps per bar)
-// Each event: { bar: 0..3, offset: 0..7, dur: 1..6, role: 'anchor'|'lift'|'passing'|'climax'|'resolve', vel }
+// 4-bar Motif arcs: Bar 1 (Motif A w/ appoggiatura) -> Bar 2 (Echo A' + breath rest) -> Bar 3 (Climax B) -> Bar 4 (Resolve + space)
+// Each event: { bar: 0..3, offset: 0..7, dur: 1..5, role: 'anchor'|'tension'|'lift'|'passing'|'climax'|'resolve', vel }
 const PHRASE_ARCS = {
   verse: [
     [
-      // Bar 1 (Pregunta suave)
-      { bar: 0, offset: 0, dur: 3, role: 'anchor', vel: 0.78 },
-      { bar: 0, offset: 3, dur: 1, role: 'passing', vel: 0.70 },
-      { bar: 0, offset: 4, dur: 4, role: 'lift', vel: 0.80 },
-      // Bar 2 (Respiración)
-      { bar: 1, offset: 1, dur: 2, role: 'passing', vel: 0.72 },
-      { bar: 1, offset: 3, dur: 3, role: 'anchor', vel: 0.76 },
-      { bar: 1, offset: 7, dur: 1, role: 'lift', vel: 0.68 },
-      // Bar 3 (Punto alto expresivo)
-      { bar: 2, offset: 0, dur: 3, role: 'climax', vel: 0.88 },
-      { bar: 2, offset: 3, dur: 2, role: 'passing', vel: 0.82 },
-      { bar: 2, offset: 5, dur: 3, role: 'lift', vel: 0.84 },
-      // Bar 4 (Caída suave con nota larga)
-      { bar: 3, offset: 0, dur: 2, role: 'passing', vel: 0.76 },
-      { bar: 3, offset: 2, dur: 5, role: 'resolve', vel: 0.74 }
-    ],
-    [
-      { bar: 0, offset: 1, dur: 3, role: 'anchor', vel: 0.76 },
-      { bar: 0, offset: 4, dur: 2, role: 'passing', vel: 0.74 },
-      { bar: 0, offset: 6, dur: 2, role: 'lift', vel: 0.78 },
-      { bar: 1, offset: 0, dur: 4, role: 'anchor', vel: 0.80 },
-      { bar: 1, offset: 6, dur: 2, role: 'passing', vel: 0.70 },
-      { bar: 2, offset: 0, dur: 2, role: 'lift', vel: 0.84 },
+      // Bar 1: Motif A
+      { bar: 0, offset: 0, dur: 2, role: 'anchor', vel: 0.78 },
+      { bar: 0, offset: 2, dur: 1, role: 'tension', vel: 0.80 },
+      { bar: 0, offset: 3, dur: 4, role: 'resolve', vel: 0.74 },
+      // Bar 2: Echo A' + real breath rest (steps 5..7 silent)
+      { bar: 1, offset: 0, dur: 2, role: 'anchor', vel: 0.78 },
+      { bar: 1, offset: 2, dur: 1, role: 'tension', vel: 0.81 },
+      { bar: 1, offset: 3, dur: 2, role: 'resolve', vel: 0.73 },
+      // Bar 3: Climax B
+      { bar: 2, offset: 0, dur: 2, role: 'lift', vel: 0.85 },
       { bar: 2, offset: 2, dur: 3, role: 'climax', vel: 0.90 },
       { bar: 2, offset: 5, dur: 2, role: 'passing', vel: 0.80 },
-      { bar: 3, offset: 0, dur: 5, role: 'resolve', vel: 0.75 }
+      // Bar 4: Soft resolve + breathing space (steps 5..7 silent)
+      { bar: 3, offset: 0, dur: 5, role: 'resolve', vel: 0.74 }
     ],
     [
-      { bar: 0, offset: 0, dur: 4, role: 'anchor', vel: 0.78 },
-      { bar: 0, offset: 5, dur: 3, role: 'lift', vel: 0.76 },
-      { bar: 1, offset: 0, dur: 2, role: 'passing', vel: 0.74 },
-      { bar: 1, offset: 2, dur: 4, role: 'anchor', vel: 0.78 },
+      { bar: 0, offset: 1, dur: 2, role: 'anchor', vel: 0.76 },
+      { bar: 0, offset: 3, dur: 2, role: 'tension', vel: 0.80 },
+      { bar: 0, offset: 5, dur: 3, role: 'resolve', vel: 0.74 },
+      { bar: 1, offset: 1, dur: 2, role: 'anchor', vel: 0.76 },
+      { bar: 1, offset: 3, dur: 2, role: 'resolve', vel: 0.72 },
+      { bar: 2, offset: 0, dur: 3, role: 'climax', vel: 0.88 },
+      { bar: 2, offset: 3, dur: 2, role: 'passing', vel: 0.80 },
+      { bar: 2, offset: 5, dur: 3, role: 'lift', vel: 0.84 },
+      { bar: 3, offset: 0, dur: 4, role: 'resolve', vel: 0.73 }
+    ],
+    [
+      { bar: 0, offset: 0, dur: 3, role: 'anchor', vel: 0.78 },
+      { bar: 0, offset: 4, dur: 1, role: 'tension', vel: 0.80 },
+      { bar: 0, offset: 5, dur: 3, role: 'resolve', vel: 0.74 },
+      { bar: 1, offset: 0, dur: 3, role: 'anchor', vel: 0.76 },
+      { bar: 1, offset: 3, dur: 2, role: 'passing', vel: 0.72 },
       { bar: 2, offset: 1, dur: 2, role: 'lift', vel: 0.84 },
-      { bar: 2, offset: 3, dur: 3, role: 'climax', vel: 0.90 },
-      { bar: 2, offset: 7, dur: 1, role: 'passing', vel: 0.76 },
-      { bar: 3, offset: 0, dur: 6, role: 'resolve', vel: 0.74 }
+      { bar: 2, offset: 3, dur: 4, role: 'climax', vel: 0.90 },
+      { bar: 3, offset: 0, dur: 5, role: 'resolve', vel: 0.74 }
     ]
   ],
   prechorus: [
     [
-      { bar: 0, offset: 0, dur: 3, role: 'anchor', vel: 0.78 },
-      { bar: 0, offset: 3, dur: 3, role: 'lift', vel: 0.82 },
-      { bar: 0, offset: 6, dur: 2, role: 'passing', vel: 0.78 },
-      { bar: 1, offset: 0, dur: 4, role: 'lift', vel: 0.84 },
-      { bar: 1, offset: 5, dur: 3, role: 'climax', vel: 0.86 },
+      { bar: 0, offset: 0, dur: 2, role: 'anchor', vel: 0.80 },
+      { bar: 0, offset: 2, dur: 2, role: 'tension', vel: 0.83 },
+      { bar: 0, offset: 4, dur: 3, role: 'lift', vel: 0.84 },
+      { bar: 1, offset: 0, dur: 2, role: 'anchor', vel: 0.82 },
+      { bar: 1, offset: 2, dur: 3, role: 'lift', vel: 0.86 },
       { bar: 2, offset: 0, dur: 2, role: 'lift', vel: 0.88 },
-      { bar: 2, offset: 2, dur: 3, role: 'climax', vel: 0.92 },
+      { bar: 2, offset: 2, dur: 3, role: 'climax', vel: 0.93 },
       { bar: 2, offset: 5, dur: 3, role: 'climax', vel: 0.94 },
-      { bar: 3, offset: 0, dur: 6, role: 'climax', vel: 0.95 }
+      // Ends by beat 3 (step 5) leaving beat 4 dramatic pause open!
+      { bar: 3, offset: 0, dur: 5, role: 'climax', vel: 0.95 }
     ],
     [
-      { bar: 0, offset: 1, dur: 3, role: 'anchor', vel: 0.78 },
-      { bar: 0, offset: 4, dur: 4, role: 'lift', vel: 0.82 },
-      { bar: 1, offset: 1, dur: 3, role: 'lift', vel: 0.85 },
-      { bar: 1, offset: 4, dur: 3, role: 'climax', vel: 0.88 },
-      { bar: 2, offset: 0, dur: 3, role: 'climax', vel: 0.91 },
-      { bar: 2, offset: 3, dur: 2, role: 'passing', vel: 0.86 },
-      { bar: 2, offset: 5, dur: 3, role: 'climax', vel: 0.93 },
+      { bar: 0, offset: 1, dur: 2, role: 'anchor', vel: 0.79 },
+      { bar: 0, offset: 3, dur: 3, role: 'lift', vel: 0.83 },
+      { bar: 1, offset: 1, dur: 2, role: 'tension', vel: 0.86 },
+      { bar: 1, offset: 3, dur: 2, role: 'lift', vel: 0.88 },
+      { bar: 2, offset: 0, dur: 3, role: 'climax', vel: 0.92 },
+      { bar: 2, offset: 3, dur: 2, role: 'passing', vel: 0.88 },
+      { bar: 2, offset: 5, dur: 3, role: 'climax', vel: 0.94 },
       { bar: 3, offset: 0, dur: 5, role: 'climax', vel: 0.96 }
     ],
     [
-      { bar: 0, offset: 0, dur: 4, role: 'anchor', vel: 0.80 },
-      { bar: 0, offset: 5, dur: 2, role: 'lift', vel: 0.82 },
-      { bar: 1, offset: 0, dur: 3, role: 'lift', vel: 0.85 },
-      { bar: 1, offset: 4, dur: 4, role: 'climax', vel: 0.88 },
+      { bar: 0, offset: 0, dur: 3, role: 'anchor', vel: 0.80 },
+      { bar: 0, offset: 4, dur: 3, role: 'lift', vel: 0.84 },
+      { bar: 1, offset: 0, dur: 3, role: 'lift', vel: 0.86 },
+      { bar: 1, offset: 3, dur: 2, role: 'climax', vel: 0.89 },
       { bar: 2, offset: 0, dur: 2, role: 'passing', vel: 0.88 },
-      { bar: 2, offset: 2, dur: 4, role: 'climax', vel: 0.93 },
-      { bar: 3, offset: 0, dur: 6, role: 'climax', vel: 0.95 }
+      { bar: 2, offset: 2, dur: 4, role: 'climax', vel: 0.94 },
+      { bar: 3, offset: 0, dur: 5, role: 'climax', vel: 0.95 }
     ]
   ],
   chorus: [
     [
-      // Gancho memorizable con síncopa y nota larga arriba
-      { bar: 0, offset: 0, dur: 3, role: 'climax', vel: 0.92 },
-      { bar: 0, offset: 3, dur: 2, role: 'passing', vel: 0.84 },
-      { bar: 0, offset: 5, dur: 3, role: 'lift', vel: 0.88 },
-      { bar: 1, offset: 0, dur: 5, role: 'anchor', vel: 0.86 },
-      { bar: 1, offset: 6, dur: 2, role: 'passing', vel: 0.78 },
-      { bar: 2, offset: 0, dur: 3, role: 'climax', vel: 0.95 },
-      { bar: 2, offset: 3, dur: 2, role: 'lift', vel: 0.88 },
-      { bar: 2, offset: 5, dur: 3, role: 'climax', vel: 0.92 },
-      { bar: 3, offset: 0, dur: 2, role: 'passing', vel: 0.84 },
-      { bar: 3, offset: 2, dur: 6, role: 'resolve', vel: 0.86 }
+      // Memorizable hook A -> Echo A' + rest -> High Climax -> Resolve
+      { bar: 0, offset: 0, dur: 3, role: 'climax', vel: 0.93 },
+      { bar: 0, offset: 3, dur: 1, role: 'tension', vel: 0.90 },
+      { bar: 0, offset: 4, dur: 4, role: 'resolve', vel: 0.86 },
+      { bar: 1, offset: 0, dur: 3, role: 'climax', vel: 0.92 },
+      { bar: 1, offset: 3, dur: 2, role: 'resolve', vel: 0.84 },
+      { bar: 2, offset: 0, dur: 2, role: 'lift', vel: 0.92 },
+      { bar: 2, offset: 2, dur: 3, role: 'climax', vel: 0.96 },
+      { bar: 2, offset: 5, dur: 3, role: 'tension', vel: 0.92 },
+      { bar: 3, offset: 0, dur: 5, role: 'resolve', vel: 0.86 }
     ],
     [
-      { bar: 0, offset: 0, dur: 4, role: 'climax', vel: 0.92 },
-      { bar: 0, offset: 4, dur: 2, role: 'lift', vel: 0.86 },
-      { bar: 0, offset: 6, dur: 2, role: 'passing', vel: 0.82 },
-      { bar: 1, offset: 0, dur: 6, role: 'resolve', vel: 0.86 },
-      { bar: 2, offset: 0, dur: 3, role: 'climax', vel: 0.94 },
-      { bar: 2, offset: 3, dur: 3, role: 'lift', vel: 0.90 },
-      { bar: 2, offset: 6, dur: 2, role: 'passing', vel: 0.84 },
-      { bar: 3, offset: 0, dur: 5, role: 'anchor', vel: 0.88 }
+      { bar: 0, offset: 0, dur: 2, role: 'climax', vel: 0.93 },
+      { bar: 0, offset: 2, dur: 2, role: 'tension', vel: 0.90 },
+      { bar: 0, offset: 4, dur: 4, role: 'anchor', vel: 0.86 },
+      { bar: 1, offset: 0, dur: 2, role: 'climax', vel: 0.92 },
+      { bar: 1, offset: 2, dur: 3, role: 'resolve', vel: 0.85 },
+      { bar: 2, offset: 0, dur: 3, role: 'climax', vel: 0.95 },
+      { bar: 2, offset: 3, dur: 2, role: 'passing', vel: 0.88 },
+      { bar: 2, offset: 5, dur: 3, role: 'climax', vel: 0.94 },
+      { bar: 3, offset: 0, dur: 5, role: 'resolve', vel: 0.87 }
     ],
     [
       { bar: 0, offset: 1, dur: 3, role: 'climax', vel: 0.92 },
-      { bar: 0, offset: 4, dur: 3, role: 'lift', vel: 0.88 },
-      { bar: 1, offset: 0, dur: 4, role: 'anchor', vel: 0.85 },
-      { bar: 1, offset: 5, dur: 2, role: 'passing', vel: 0.80 },
-      { bar: 2, offset: 0, dur: 2, role: 'lift', vel: 0.88 },
+      { bar: 0, offset: 4, dur: 1, role: 'tension', vel: 0.90 },
+      { bar: 0, offset: 5, dur: 3, role: 'resolve', vel: 0.85 },
+      { bar: 1, offset: 1, dur: 3, role: 'climax', vel: 0.91 },
+      { bar: 1, offset: 4, dur: 2, role: 'resolve', vel: 0.84 },
+      { bar: 2, offset: 0, dur: 2, role: 'lift', vel: 0.90 },
       { bar: 2, offset: 2, dur: 4, role: 'climax', vel: 0.96 },
-      { bar: 2, offset: 7, dur: 1, role: 'passing', vel: 0.82 },
-      { bar: 3, offset: 0, dur: 6, role: 'resolve', vel: 0.86 }
+      { bar: 3, offset: 0, dur: 5, role: 'resolve', vel: 0.86 }
     ]
   ],
   bridge: [
     [
-      { bar: 0, offset: 0, dur: 5, role: 'lift', vel: 0.84 },
-      { bar: 0, offset: 6, dur: 2, role: 'passing', vel: 0.76 },
-      { bar: 1, offset: 0, dur: 4, role: 'anchor', vel: 0.82 },
-      { bar: 1, offset: 5, dur: 3, role: 'lift', vel: 0.84 },
-      { bar: 2, offset: 0, dur: 4, role: 'climax', vel: 0.90 },
-      { bar: 2, offset: 4, dur: 4, role: 'lift', vel: 0.86 },
-      { bar: 3, offset: 0, dur: 6, role: 'resolve', vel: 0.80 }
-    ],
-    [
-      { bar: 0, offset: 1, dur: 4, role: 'anchor', vel: 0.82 },
-      { bar: 0, offset: 5, dur: 3, role: 'lift', vel: 0.84 },
-      { bar: 1, offset: 0, dur: 5, role: 'climax', vel: 0.88 },
-      { bar: 2, offset: 1, dur: 3, role: 'lift', vel: 0.86 },
-      { bar: 2, offset: 4, dur: 4, role: 'anchor', vel: 0.84 },
+      { bar: 0, offset: 0, dur: 4, role: 'lift', vel: 0.84 },
+      { bar: 0, offset: 4, dur: 1, role: 'tension', vel: 0.82 },
+      { bar: 0, offset: 5, dur: 3, role: 'resolve', vel: 0.78 },
+      { bar: 1, offset: 0, dur: 4, role: 'anchor', vel: 0.80 },
+      { bar: 2, offset: 0, dur: 3, role: 'climax', vel: 0.90 },
+      { bar: 2, offset: 3, dur: 2, role: 'passing', vel: 0.84 },
+      { bar: 2, offset: 5, dur: 3, role: 'lift', vel: 0.86 },
       { bar: 3, offset: 0, dur: 5, role: 'resolve', vel: 0.78 }
     ],
     [
-      { bar: 0, offset: 0, dur: 6, role: 'anchor', vel: 0.82 },
+      { bar: 0, offset: 1, dur: 3, role: 'anchor', vel: 0.82 },
+      { bar: 0, offset: 4, dur: 4, role: 'lift', vel: 0.84 },
+      { bar: 1, offset: 0, dur: 4, role: 'tension', vel: 0.86 },
+      { bar: 2, offset: 0, dur: 4, role: 'climax', vel: 0.90 },
+      { bar: 2, offset: 4, dur: 3, role: 'passing', vel: 0.82 },
+      { bar: 3, offset: 0, dur: 5, role: 'resolve', vel: 0.78 }
+    ],
+    [
+      { bar: 0, offset: 0, dur: 5, role: 'anchor', vel: 0.82 },
       { bar: 1, offset: 0, dur: 3, role: 'lift', vel: 0.84 },
-      { bar: 1, offset: 4, dur: 4, role: 'climax', vel: 0.88 },
-      { bar: 2, offset: 0, dur: 3, role: 'passing', vel: 0.82 },
+      { bar: 1, offset: 3, dur: 2, role: 'tension', vel: 0.86 },
+      { bar: 2, offset: 0, dur: 3, role: 'resolve', vel: 0.82 },
       { bar: 2, offset: 3, dur: 5, role: 'climax', vel: 0.90 },
-      { bar: 3, offset: 0, dur: 6, role: 'resolve', vel: 0.80 }
+      { bar: 3, offset: 0, dur: 5, role: 'resolve', vel: 0.80 }
     ]
   ]
 };
@@ -296,7 +307,8 @@ export function generateSectionMelody({
   const totalSteps = getTotalStepsForChords(chords);
 
   const notes = [];
-  let prevDeg = sectionKind === 'chorus' ? 4 : 2;
+  const registerFloor = sectionKind === 'chorus' ? 2 : 0;
+  let prevDeg = sectionKind === 'chorus' ? 5 : 2;
 
   ranges.forEach((range, barIdx) => {
     const chordDegs = getChordDegreesInScale(range.chord, scalePcs);
@@ -310,38 +322,51 @@ export function generateSectionMelody({
       let chosenDeg = prevDeg;
 
       if (ev.role === 'climax') {
-        const highCandidates = chordDegs.filter((d) => d >= 3);
+        const highCandidates = chordDegs.filter((d) => d >= registerFloor + 2);
         const pool = highCandidates.length ? highCandidates : chordDegs;
         chosenDeg = pool[pool.length - 1] ?? 5;
+      } else if (ev.role === 'tension') {
+        // Emotional appoggiatura: 1 scale step above a chord tone (9th/4th suspension)
+        const target = chordDegs.reduce((best, d) =>
+          Math.abs(d - prevDeg) < Math.abs(best - prevDeg) ? d : best
+        , chordDegs[0]);
+        chosenDeg = Math.min(7, Math.max(registerFloor, target + 1));
       } else if (ev.role === 'resolve') {
-        const lowCandidates = chordDegs.filter((d) => d <= 4);
-        const pool = lowCandidates.length ? lowCandidates : chordDegs;
+        // Resolve smoothly down from tension or to stable chord tone
+        const downCandidate = chordDegs.find((d) => d === prevDeg - 1);
+        if (downCandidate !== undefined) {
+          chosenDeg = downCandidate;
+        } else {
+          const lowCandidates = chordDegs.filter((d) => d >= registerFloor && d <= registerFloor + 4);
+          const pool = lowCandidates.length ? lowCandidates : chordDegs;
+          chosenDeg = pool.reduce((best, d) =>
+            Math.abs(d - prevDeg) < Math.abs(best - prevDeg) ? d : best
+          , pool[0]);
+        }
+      } else if (ev.role === 'anchor') {
+        const scoped = chordDegs.filter((d) => d >= registerFloor);
+        const pool = scoped.length ? scoped : chordDegs;
         chosenDeg = pool.reduce((best, d) =>
           Math.abs(d - prevDeg) < Math.abs(best - prevDeg) ? d : best
         , pool[0]);
-      } else if (ev.role === 'anchor') {
-        chosenDeg = chordDegs.reduce((best, d) =>
-          Math.abs(d - prevDeg) < Math.abs(best - prevDeg) ? d : best
-        , chordDegs[0]);
       } else if (ev.role === 'lift') {
         const higher = chordDegs.find((d) => d > prevDeg);
         chosenDeg = higher !== undefined ? higher : Math.min(7, prevDeg + 1);
       } else {
-        // 'passing': smooth stepwise motion connecting chord tones
         const nextEv = barEvents[evIdx + 1];
         const stepDir = nextEv?.role === 'climax' || nextEv?.role === 'lift' ? 1 : -1;
-        chosenDeg = Math.max(0, Math.min(7, prevDeg + stepDir));
+        chosenDeg = Math.max(registerFloor, Math.min(7, prevDeg + stepDir));
       }
 
-      // Limit leap size to feel vocal and natural
       if (Math.abs(chosenDeg - prevDeg) > 4) {
         chosenDeg = prevDeg + Math.sign(chosenDeg - prevDeg) * 3;
         chosenDeg = Math.max(0, Math.min(7, chosenDeg));
       }
 
-      // Clip duration so it doesn't cross into the next note in the same bar or past section end
       const nextInBar = barEvents[evIdx + 1];
-      const maxDurInBar = nextInBar ? Math.max(1, nextInBar.offset - ev.offset) : totalSteps - absStep;
+      const maxDurInBar = nextInBar
+        ? Math.max(1, nextInBar.offset - ev.offset)
+        : Math.max(1, range.steps - ev.offset);
       const dur = Math.max(1, Math.min(ev.dur, maxDurInBar, totalSteps - absStep));
 
       notes.push({
@@ -613,6 +638,11 @@ export function buildDrumEventsForBar(pattern = 'soft', intensity = 'medium', ba
     push(4, 'snare', 0.82);
     push(12, 'snare', 0.85);
     push(7, 'snare', 0.26); // subtle ghost note
+    if (barIndex === 3 && intensity !== 'soft') {
+      push(13, 'tom1', 0.76);
+      push(14, 'tom2', 0.80);
+      push(15, 'tom3', 0.86);
+    }
     for (let s = 0; s < 16; s += 2) {
       if (s === 14 && intensity === 'full') {
         push(s, 'openHat', 0.56);
@@ -631,9 +661,11 @@ export function buildDrumEventsForBar(pattern = 'soft', intensity = 'medium', ba
     push(12, 'snare', 0.92);
     push(9, 'snare', 0.28); // ghost groove
     if (barIndex === 3 && intensity !== 'soft') {
-      // Bar-4 fill leading back to bar 1
-      push(14, 'snare', 0.76);
-      push(15, 'snare', 0.88);
+      // Bar-4 acoustic tom fill leading back to bar 1
+      push(12, 'tom1', 0.82);
+      push(13, 'tom1', 0.76);
+      push(14, 'tom2', 0.84);
+      push(15, 'tom3', 0.90);
     }
     for (let s = 0; s < 16; s += 2) {
       push(s, s === 14 ? 'openHat' : 'hat', s % 4 === 0 ? 0.64 : 0.44);

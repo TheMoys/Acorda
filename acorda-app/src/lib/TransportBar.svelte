@@ -4,7 +4,7 @@
   import { studio } from './songStore.svelte.js';
   import Icons from './Icons.svelte';
 
-  let { onOpenLibrary = null, onShare = null } = $props();
+  let { onOpenLibrary = null, onShare = null, onOpenAiBridge = null } = $props();
 
   let tapTimes = $state([]);
 
@@ -192,6 +192,30 @@
           <Icons name="share" size={16} />
         </button>
       {/if}
+      {#if onOpenAiBridge}
+        <button
+          type="button"
+          class="btn-ai"
+          onclick={onOpenAiBridge}
+          disabled={!studio.hasAnyChords}
+          title="Exportar maqueta .WAV, prompt y letra para Suno, Udio o ACE-Step"
+        >
+          <Icons name="sparkles" size={14} />
+          <span>Llevar a IA</span>
+        </button>
+      {/if}
+
+      <button
+        type="button"
+        class="btn-midi"
+        onclick={() => studio.exportMixAudio()}
+        disabled={!studio.hasAnyChords || studio.isExportingAudio}
+        title="Grabar y descargar la maqueta completa en formato .WAV"
+      >
+        <Icons name="volume" size={15} />
+        <span>{studio.isExportingAudio ? 'Grabando...' : '.WAV'}</span>
+      </button>
+
       <button
         type="button"
         class="btn-midi"
@@ -485,6 +509,31 @@
   .btn-midi:hover:not(:disabled) {
     background: var(--bg-hover);
     border-color: var(--accent-border);
+  }
+
+  .btn-ai {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 40px;
+    padding: 0 0.85rem;
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: var(--accent);
+    font-size: 0.82rem;
+    font-weight: 700;
+    transition: all var(--transition-fast);
+  }
+
+  .btn-ai:hover:not(:disabled) {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .btn-ai:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   .btn-theory {

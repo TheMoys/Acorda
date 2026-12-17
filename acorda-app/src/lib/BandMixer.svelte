@@ -16,11 +16,25 @@
     { id: 'full', label: 'Explosivo (Coro)' }
   ];
 
+  const VOCAL_SPACES = [
+    { id: 'dry', label: 'Seco (Cerca)' },
+    { id: 'studio', label: 'Estudio (Cálido)' },
+    { id: 'hall', label: 'Concierto (Amplio)' }
+  ];
+
   const CHANNEL_META = [
     {
+      id: 'vocal',
+      name: 'Tu Voz (Mic)',
+      desc: 'Grabación vocal sincronizada',
+      color: '#EC4899',
+      sounds: TRACK_SOUNDS.vocal,
+      patterns: VOCAL_SPACES
+    },
+    {
       id: 'lead',
-      name: 'Melodía',
-      desc: 'Línea principal cantable',
+      name: 'Melodía / Guía Vocal',
+      desc: 'Voz humana o instrumento guía',
       color: '#F59E0B',
       sounds: TRACK_SOUNDS.lead,
       patterns: null
@@ -73,13 +87,30 @@
 <section class="mixer-panel" aria-label="Mezclador de banda multipista">
   <div class="mixer-header">
     <div>
-      <h3 class="mixer-title">Banda y Mezcla en Vivo</h3>
+      <h3 class="mixer-title">
+        Banda y Mezcla en Vivo
+        {#if studio.samplesLoading}
+          <span class="loading-pill">Cargando instrumentos reales...</span>
+        {/if}
+      </h3>
       <p class="mixer-sub">
-        Ajusta volúmenes, silencia instrumentos o cambia su patrón mientras suena la canción.
+        Instrumentos grabados reales + tu propia voz. Ajusta volúmenes o cambia timbres mientras suena.
       </p>
     </div>
 
     <div class="mixer-top-controls">
+      <label class="dyn-toggle" title="Desnuda el Verso, crece en el Pre-coro y explota en el Coro">
+        <input
+          type="checkbox"
+          checked={studio.autoDynamics}
+          onchange={(e) => {
+            studio.autoDynamics = e.currentTarget.checked;
+            if (studio.isPlaying) studio.restartPlayback();
+          }}
+        />
+        <span>Dinámica automática</span>
+      </label>
+
       <label class="top-select">
         <span class="top-label">Preset de banda</span>
         <select
@@ -176,9 +207,19 @@
             </select>
           </label>
 
-          {#if ch.patterns}
+          {#if ch.id === 'vocal' && !studio.vocalUrl}
+            <div class="melody-jump">
+              <button
+                type="button"
+                class="btn-edit-melody"
+                onclick={() => (studio.activeTab = 'vocal')}
+              >
+                Ir a grabar mi voz
+              </button>
+            </div>
+          {:else if ch.patterns}
             <label class="ch-select-field">
-              <span class="sel-lbl">Patrón</span>
+              <span class="sel-lbl">{ch.id === 'vocal' ? 'Ambiente' : 'Patrón'}</span>
               <select
                 aria-label={`Patrón de ${ch.name}`}
                 value={track?.pattern}
@@ -231,6 +272,20 @@
     font-size: 1.08rem;
     font-weight: 700;
     color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .loading-pill {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
   }
 
   .mixer-sub {
@@ -244,6 +299,25 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.75rem;
+  }
+
+  .dyn-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 36px;
+    padding: 0 0.75rem;
+    border-radius: var(--radius-md);
+    background: var(--bg-recessed);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .dyn-toggle input {
+    accent-color: var(--accent);
   }
 
   .top-select,

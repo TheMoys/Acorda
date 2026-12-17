@@ -13,8 +13,11 @@ const GM_DRUM_MAP = {
   kick: 36,
   rim: 37,
   snare: 38,
+  tom3: 41,
   hat: 42,
+  tom2: 45,
   openHat: 46,
+  tom1: 48,
   crash: 49
 };
 

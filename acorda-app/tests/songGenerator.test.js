@@ -23,6 +23,10 @@ test('STYLE_PRESETS map strictly to supported timbres and grooves and include ro
   assert.ok(rock, 'rock preset should exist');
   assert.equal(rock.band.guitar.sound, 'rock_overdrive');
   assert.equal(rock.band.drums.pattern, 'rock');
+
+  const bp = generateSongBlueprint({ emotionId: 'melancholy', styleId: 'balada', structure: 'quick' });
+  assert.ok(bp.tracks.vocal, 'song tracks should include vocal channel');
+  assert.equal(bp.tracks.vocal.pattern, 'studio');
 });
 
 test('generateSongBlueprint creates valid multi-section songs across all emotions, structures, and variations', () => {

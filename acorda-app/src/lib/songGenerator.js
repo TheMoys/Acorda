@@ -10,12 +10,12 @@ export const STYLE_PRESETS = [
     groove: 'ballad',
     bpmDelta: -6,
     band: {
-      lead: { sound: 'warm_voice', volume: 0.78 },
-      guitar: { sound: 'acoustic_guitar', pattern: 'arpeggio_pick', volume: 0.58 },
-      keys: { sound: 'piano', pattern: 'ballad', volume: 0.85 },
-      bass: { sound: 'warm', pattern: 'sustained', volume: 0.78 },
-      pad: { sound: 'strings', pattern: 'warm_swell', volume: 0.56 },
-      drums: { sound: 'kit', pattern: 'soft', volume: 0.65 }
+      lead: { sound: 'voice_oohs', volume: 0.78 },
+      guitar: { sound: 'nylon_guitar', pattern: 'arpeggio_pick', volume: 0.48 },
+      keys: { sound: 'piano', pattern: 'ballad', volume: 0.86 },
+      bass: { sound: 'acoustic_bass', pattern: 'sustained', volume: 0.80 },
+      pad: { sound: 'strings', pattern: 'warm_swell', volume: 0.48 },
+      drums: { sound: 'kit', pattern: 'soft', volume: 0.64 }
     }
   },
   {
@@ -25,12 +25,12 @@ export const STYLE_PRESETS = [
     groove: 'arpeggio',
     bpmDelta: -4,
     band: {
-      lead: { sound: 'warm_voice', volume: 0.74 },
-      guitar: { sound: 'acoustic_guitar', pattern: 'arpeggio_pick', volume: 0.64 },
-      keys: { sound: 'piano', pattern: 'arpeggio', volume: 0.84 },
-      bass: { sound: 'warm', pattern: 'sustained', volume: 0.76 },
-      pad: { sound: 'strings', pattern: 'warm_swell', volume: 0.52 },
-      drums: { sound: 'kit', pattern: 'soft', volume: 0.55 }
+      lead: { sound: 'voice_oohs', volume: 0.78 },
+      guitar: { sound: 'nylon_guitar', pattern: 'strum_pop', volume: 0.45 },
+      keys: { sound: 'piano', pattern: 'arpeggio', volume: 0.85 },
+      bass: { sound: 'acoustic_bass', pattern: 'sustained', volume: 0.78 },
+      pad: { sound: 'strings', pattern: 'warm_swell', volume: 0.44 },
+      drums: { sound: 'kit', pattern: 'soft', volume: 0.56 }
     }
   },
   {
@@ -41,10 +41,10 @@ export const STYLE_PRESETS = [
     bpmDelta: 12,
     band: {
       lead: { sound: 'guitar_lead', volume: 0.80 },
-      guitar: { sound: 'rock_overdrive', pattern: 'rock_drive', volume: 0.86 },
-      keys: { sound: 'organ', pattern: 'block', volume: 0.45 },
-      bass: { sound: 'electric', pattern: 'pulse', volume: 0.84 },
-      pad: { sound: 'strings', pattern: 'warm_swell', volume: 0.32 },
+      guitar: { sound: 'rock_overdrive', pattern: 'rock_drive', volume: 0.88 },
+      keys: { sound: 'organ', pattern: 'block', volume: 0.42 },
+      bass: { sound: 'electric', pattern: 'pulse', volume: 0.86 },
+      pad: { sound: 'strings', pattern: 'warm_swell', volume: 0.28 },
       drums: { sound: 'kit', pattern: 'rock', volume: 0.88 }
     }
   },
@@ -55,11 +55,11 @@ export const STYLE_PRESETS = [
     groove: 'lofi',
     bpmDelta: -8,
     band: {
-      lead: { sound: 'flute_lead', volume: 0.76 },
-      guitar: { sound: 'clean_electric', pattern: 'indie_clean', volume: 0.54 },
+      lead: { sound: 'saxophone', volume: 0.74 },
+      guitar: { sound: 'clean_electric', pattern: 'indie_clean', volume: 0.56 },
       keys: { sound: 'rhodes', pattern: 'lofi', volume: 0.84 },
-      bass: { sound: 'warm', pattern: 'syncopated', volume: 0.80 },
-      pad: { sound: 'synth_pad', pattern: 'warm_swell', volume: 0.46 },
+      bass: { sound: 'electric', pattern: 'syncopated', volume: 0.80 },
+      pad: { sound: 'voice_pad', pattern: 'warm_swell', volume: 0.46 },
       drums: { sound: 'kit', pattern: 'lofi', volume: 0.76 }
     }
   },
@@ -70,11 +70,11 @@ export const STYLE_PRESETS = [
     groove: 'pop',
     bpmDelta: 8,
     band: {
-      lead: { sound: 'warm_voice', volume: 0.80 },
-      guitar: { sound: 'acoustic_guitar', pattern: 'strum_pop', volume: 0.72 },
+      lead: { sound: 'voice_oohs', volume: 0.78 },
+      guitar: { sound: 'acoustic_guitar', pattern: 'strum_pop', volume: 0.74 },
       keys: { sound: 'piano', pattern: 'pop', volume: 0.78 },
-      bass: { sound: 'electric', pattern: 'octave', volume: 0.82 },
-      pad: { sound: 'synth_pad', pattern: 'pulse_pad', volume: 0.48 },
+      bass: { sound: 'electric', pattern: 'octave', volume: 0.84 },
+      pad: { sound: 'strings', pattern: 'pulse_pad', volume: 0.48 },
       drums: { sound: 'kit', pattern: 'pop', volume: 0.84 }
     }
   },
@@ -85,11 +85,11 @@ export const STYLE_PRESETS = [
     groove: 'block',
     bpmDelta: 0,
     band: {
-      lead: { sound: 'bell_lead', volume: 0.78 },
+      lead: { sound: 'violin', volume: 0.78 },
       guitar: { sound: 'clean_electric', pattern: 'off', volume: 0.45 },
       keys: { sound: 'piano', pattern: 'block', volume: 0.80 },
       bass: { sound: 'sub', pattern: 'sustained', volume: 0.84 },
-      pad: { sound: 'strings', pattern: 'shimmer', volume: 0.72 },
+      pad: { sound: 'choir_pad', pattern: 'shimmer', volume: 0.72 },
       drums: { sound: 'kit', pattern: 'cinematic', volume: 0.78 }
     }
   },
@@ -97,14 +97,14 @@ export const STYLE_PRESETS = [
     id: 'acustico',
     label: 'Acústico Suave',
     timbre: 'pluck',
-    groove: 'arpeggio',
+    groove: 'block',
     bpmDelta: 2,
     band: {
-      lead: { sound: 'pluck_lead', volume: 0.76 },
+      lead: { sound: 'flute_lead', volume: 0.76 },
       guitar: { sound: 'acoustic_guitar', pattern: 'strum_pop', volume: 0.88 },
-      keys: { sound: 'piano', pattern: 'ballad', volume: 0.56 },
-      bass: { sound: 'electric', pattern: 'walking', volume: 0.76 },
-      pad: { sound: 'choir_pad', pattern: 'warm_swell', volume: 0.42 },
+      keys: { sound: 'piano', pattern: 'block', volume: 0.46 },
+      bass: { sound: 'acoustic_bass', pattern: 'walking', volume: 0.78 },
+      pad: { sound: 'voice_pad', pattern: 'warm_swell', volume: 0.38 },
       drums: { sound: 'kit', pattern: 'soft', volume: 0.62 }
     }
   }
@@ -125,7 +125,8 @@ export function createDefaultTracksForStyle(styleId = 'intimo') {
     keys: { enabled: true, solo: false, volume: b.keys.volume, sound: b.keys.sound, pattern: b.keys.pattern },
     bass: { enabled: true, solo: false, volume: b.bass.volume, sound: b.bass.sound, pattern: b.bass.pattern },
     pad: { enabled: true, solo: false, volume: b.pad.volume, sound: b.pad.sound, pattern: b.pad.pattern },
-    drums: { enabled: true, solo: false, volume: b.drums.volume, sound: b.drums.sound, pattern: b.drums.pattern }
+    drums: { enabled: true, solo: false, volume: b.drums.volume, sound: b.drums.sound, pattern: b.drums.pattern },
+    vocal: { enabled: true, solo: false, volume: 0.9, sound: 'mic', pattern: 'studio' }
   };
 }
 
@@ -154,22 +155,22 @@ const FEELING_RECIPES = {
   melancholy: [
     {
       verse: [
-        { key: 'i', complexity: 'seventh' },
+        { key: 'i', complexity: 'add9' },
+        { key: 'i', complexity: 'triad', slashOffset: 10 }, // Am -> Am/G walking bass
         { key: 'VI', complexity: 'seventh' },
-        { key: 'iv', complexity: 'seventh' },
         { key: 'V', complexity: 'seventh' }
       ],
       prechorus: [
         { key: 'iv', complexity: 'seventh' },
-        { key: 'III', complexity: 'triad' },
+        { key: 'i', complexity: 'triad', slashOffset: 3 }, // Am/C
         { key: 'VI', complexity: 'seventh' },
-        { key: 'V', complexity: 'seventh' }
+        { key: 'V', complexity: 'sus4' }
       ],
       chorus: [
         { key: 'VI', complexity: 'add9' },
-        { key: 'III', complexity: 'triad' },
+        { key: 'III', complexity: 'add9' },
         { key: 'i', complexity: 'seventh' },
-        { key: 'VII', complexity: 'triad' }
+        { key: 'VII', complexity: 'sus2' }
       ],
       bridge: [
         { key: 'IV_dorian', complexity: 'triad' },
@@ -182,19 +183,19 @@ const FEELING_RECIPES = {
       verse: [
         { key: 'i', complexity: 'sus2' },
         { key: 'VII', complexity: 'triad' },
-        { key: 'VI', complexity: 'triad' },
+        { key: 'VI', complexity: 'seventh' },
         { key: 'iv', complexity: 'seventh' }
       ],
       prechorus: [
         { key: 'iio', complexity: 'seventh' },
         { key: 'V', complexity: 'seventh' },
         { key: 'VI', complexity: 'seventh' },
-        { key: 'V', complexity: 'seventh' }
+        { key: 'V', complexity: 'sus4' }
       ],
       chorus: [
         { key: 'i', complexity: 'triad' },
         { key: 'VI', complexity: 'add9' },
-        { key: 'III', complexity: 'triad' },
+        { key: 'III', complexity: 'add9' },
         { key: 'V', complexity: 'seventh' }
       ],
       bridge: [
@@ -208,8 +209,8 @@ const FEELING_RECIPES = {
       verse: [
         { key: 'VI', complexity: 'seventh' },
         { key: 'iv', complexity: 'seventh' },
-        { key: 'i', complexity: 'seventh' },
-        { key: 'VII', complexity: 'triad' }
+        { key: 'i', complexity: 'add9' },
+        { key: 'i', complexity: 'triad', slashOffset: 10 }
       ],
       prechorus: [
         { key: 'III', complexity: 'seventh' },
@@ -234,9 +235,9 @@ const FEELING_RECIPES = {
   epic: [
     {
       verse: [
-        { key: 'i', complexity: 'triad' },
-        { key: 'VI', complexity: 'triad' },
-        { key: 'III', complexity: 'triad' },
+        { key: 'i', complexity: 'sus2' },
+        { key: 'i', complexity: 'triad', slashOffset: 10 },
+        { key: 'VI', complexity: 'add9' },
         { key: 'VII', complexity: 'triad' }
       ],
       prechorus: [
@@ -314,28 +315,28 @@ const FEELING_RECIPES = {
   joyful: [
     {
       verse: [
-        { key: 'I', complexity: 'triad' },
-        { key: 'V', complexity: 'triad' },
-        { key: 'vi', complexity: 'triad' },
-        { key: 'IV', complexity: 'triad' }
+        { key: 'I', complexity: 'add9' },
+        { key: 'V', complexity: 'triad', slashOffset: 11 }, // C -> G/B -> Am7 -> Fmaj7
+        { key: 'vi', complexity: 'seventh' },
+        { key: 'IV', complexity: 'seventh' }
       ],
       prechorus: [
         { key: 'ii', complexity: 'seventh' },
-        { key: 'IV', complexity: 'triad' },
-        { key: 'vi', complexity: 'seventh' },
-        { key: 'V', complexity: 'triad' }
+        { key: 'I', complexity: 'triad', slashOffset: 4 }, // C/E
+        { key: 'IV', complexity: 'add9' },
+        { key: 'V', complexity: 'sus4' }
       ],
       chorus: [
-        { key: 'IV', complexity: 'add9' },
-        { key: 'V', complexity: 'triad' },
         { key: 'I', complexity: 'add9' },
-        { key: 'vi', complexity: 'seventh' }
+        { key: 'V', complexity: 'triad' },
+        { key: 'vi', complexity: 'seventh' },
+        { key: 'IV', complexity: 'add9' }
       ],
       bridge: [
-        { key: 'vi', complexity: 'seventh' },
-        { key: 'IV', complexity: 'triad' },
-        { key: 'iv_borrow', complexity: 'triad' },
-        { key: 'V', complexity: 'triad' }
+        { key: 'IV', complexity: 'seventh' },
+        { key: 'iv_borrow', complexity: 'triad' }, // F -> Fm heart-tug
+        { key: 'I', complexity: 'add9' },
+        { key: 'V', complexity: 'sus4' }
       ]
     },
     {
@@ -655,6 +656,7 @@ function buildChordsForSteps(emotionId, rootNote, steps) {
   for (const step of steps) {
     const chord = buildChordFromVocabKey(emotionId, rootNote, step.key, {
       complexity: step.complexity || 'triad',
+      slashOffset: step.slashOffset ?? null,
       prevMidiNotes,
       durationBars: step.durationBars || 1
     });

@@ -18,8 +18,10 @@
   import LyricsPad from './lib/LyricsPad.svelte';
   import BandMixer from './lib/BandMixer.svelte';
   import MelodyEditor from './lib/MelodyEditor.svelte';
+  import VocalStudio from './lib/VocalStudio.svelte';
   import Piano from './lib/Piano.svelte';
   import LibraryModal from './lib/LibraryModal.svelte';
+  import AiBridgeModal from './lib/AiBridgeModal.svelte';
 
   const QWERTY_OFFSETS = {
     a: ['C', 0],
@@ -38,6 +40,7 @@
   };
 
   let libraryOpen = $state(false);
+  let aiModalOpen = $state(false);
   let hydrated = $state(false);
 
   let activePackStyle = $derived(
@@ -94,8 +97,9 @@
   function handleKeydown(event) {
     if (isEditableTarget(event.target)) return;
 
-    if (event.key === 'Escape' && libraryOpen) {
+    if (event.key === 'Escape' && (libraryOpen || aiModalOpen)) {
       libraryOpen = false;
+      aiModalOpen = false;
       return;
     }
 
@@ -150,7 +154,11 @@
 <svelte:window onkeydown={handleKeydown} onkeyup={handleKeyup} />
 
 <div class="studio-root" style={activePackStyle}>
-  <TransportBar onOpenLibrary={() => (libraryOpen = true)} onShare={handleShare} />
+  <TransportBar
+    onOpenLibrary={() => (libraryOpen = true)}
+    onShare={handleShare}
+    onOpenAiBridge={() => (aiModalOpen = true)}
+  />
 
   <main class="workspace">
     <FeelingStudio />
@@ -184,6 +192,15 @@
       >
         Melodía editable ({studio.activeSection.melody?.length || 0})
       </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={studio.activeTab === 'vocal'}
+        class:active={studio.activeTab === 'vocal'}
+        onclick={() => (studio.activeTab = 'vocal')}
+      >
+        Voz y Letra {studio.isRecordingVocal ? '●' : studio.vocalUrl ? '✓' : ''}
+      </button>
     </div>
 
     {#if studio.activeTab === 'chords'}
@@ -199,14 +216,17 @@
       </div>
     {:else if studio.activeTab === 'band'}
       <BandMixer />
-    {:else}
+    {:else if studio.activeTab === 'melody'}
       <MelodyEditor />
+    {:else}
+      <VocalStudio />
     {/if}
 
     <Piano />
   </main>
 
   <LibraryModal open={libraryOpen} onClose={() => (libraryOpen = false)} />
+  <AiBridgeModal open={aiModalOpen} onClose={() => (aiModalOpen = false)} />
 
   {#if studio.toastMessage}
     <div class="toast" role="status" aria-live="polite">

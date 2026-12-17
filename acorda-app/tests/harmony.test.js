@@ -5,6 +5,7 @@ import {
   COMPLEXITY_OPTIONS,
   emotionPacks,
   buildChordObject,
+  buildChordFromVocabKey,
   getContextualOptions,
   transposeChord,
   rebuildChordWithParams,
@@ -148,4 +149,17 @@ test('scale pitch classes return 7 unique pitch classes', () => {
   assert.equal(pcs.length, 7);
   assert.equal(new Set(pcs).size, 7);
   assert.ok(pcs.includes(9)); // A natural (6th major in C dorian)
+});
+
+test('buildChordFromVocabKey supports walking slash bass and clean transposition', () => {
+  const amOverG = buildChordFromVocabKey('melancholy', 'A', 'i', {
+    complexity: 'triad',
+    slashOffset: 10
+  });
+  assert.equal(amOverG.chordName, 'Am/G');
+  assert.equal(amOverG.bassMidi, 36 + 7);
+
+  const cmOverBb = transposeChord(amOverG, 'C', 'melancholy');
+  assert.equal(cmOverBb.chordName, 'Cm/A♯');
+  assert.equal(cmOverBb.bassMidi, 36 + 10);
 });
